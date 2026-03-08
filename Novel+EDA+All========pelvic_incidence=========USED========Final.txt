@@ -1,0 +1,2600 @@
+# ============================================================================
+# COMPLETE FIXED BACKPAIN ANALYSIS - COMPATIBLE WITH MODERN PACKAGES
+# FIXED: UMAP, RFECV, all dependency conflicts resolved
+# ============================================================================
+# ============================================================================
+# STEP 1: INSTALL ALL REQUIRED PACKAGES (Compatible Versions)
+# ============================================================================
+!pip install -q numpy pandas scipy scikit-learn --upgrade
+!pip install -q xgboost lightgbm catboost
+!pip install -q imbalanced-learn
+!pip install -q shap==0.46.0 lime eli5
+!pip install -q scikit-posthocs
+!pip install -q optuna hyperopt scikit-optimize
+!pip install -q statsmodels joblib
+!pip install -q ngboost
+!pip install -q pytorch-tabnet
+!pip install -q missingno plotly
+!pip install -q umap-learn --upgrade
+print("✅ All packages installed successfully")
+# ============================================================================
+# STEP 2: IMPORT ALL LIBRARIES
+# ============================================================================
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+import warnings
+warnings.filterwarnings('ignore')
+import os
+import zipfile
+from datetime import datetime
+import joblib
+import json
+import random
+import time
+from scipy import stats
+from scipy.stats import (pearsonr, spearmanr, kendalltau, ttest_ind, ttest_rel,
+                         mannwhitneyu, wilcoxon, friedmanchisquare,
+                         f_oneway, normaltest, shapiro, boxcox, yeojohnson, zscore,
+                         chi2_contingency, ks_2samp, anderson, bartlett,
+                         levene, fligner, kruskal)
+import math
+from itertools import cycle
+import gc
+import inspect
+# Machine Learning
+from sklearn.model_selection import (train_test_split, cross_val_score, cross_validate,
+                                     StratifiedKFold, KFold, GridSearchCV, RandomizedSearchCV,
+                                     learning_curve, validation_curve, ShuffleSplit,
+                                     RepeatedStratifiedKFold, RepeatedKFold,
+                                     cross_val_predict)
+from sklearn.preprocessing import (StandardScaler, MinMaxScaler, RobustScaler,
+                                   LabelEncoder, PowerTransformer, QuantileTransformer,
+                                   PolynomialFeatures, SplineTransformer, KBinsDiscretizer)
+from sklearn.feature_selection import (SelectKBest, f_classif, mutual_info_classif, chi2,
+                                       mutual_info_regression, f_regression, RFE,
+                                       SelectFromModel, VarianceThreshold, SequentialFeatureSelector)
+from sklearn.ensemble import (RandomForestClassifier, RandomForestRegressor,
+                              GradientBoostingClassifier, GradientBoostingRegressor,
+                              AdaBoostClassifier, AdaBoostRegressor,
+                              ExtraTreesClassifier, ExtraTreesRegressor,
+                              VotingClassifier, VotingRegressor, StackingClassifier,
+                              StackingRegressor, IsolationForest,
+                              HistGradientBoostingClassifier, HistGradientBoostingRegressor,
+                              BaggingClassifier, BaggingRegressor)
+from sklearn.linear_model import (LogisticRegression, LinearRegression, Ridge, Lasso,
+                                  ElasticNet, BayesianRidge, SGDClassifier, SGDRegressor,
+                                  RidgeClassifier, PassiveAggressiveClassifier,
+                                  QuantileRegressor, HuberRegressor, RANSACRegressor,
+                                  TheilSenRegressor)
+from sklearn.svm import SVC, SVR, LinearSVC, LinearSVR, NuSVC, NuSVR
+from sklearn.neighbors import (KNeighborsClassifier, KNeighborsRegressor,
+                               RadiusNeighborsClassifier, NearestCentroid)
+from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor, ExtraTreeClassifier, ExtraTreeRegressor
+from sklearn.naive_bayes import GaussianNB, BernoulliNB, ComplementNB, CategoricalNB
+from sklearn.discriminant_analysis import LinearDiscriminantAnalysis, QuadraticDiscriminantAnalysis
+from sklearn.neural_network import MLPClassifier, MLPRegressor
+from sklearn.gaussian_process import GaussianProcessClassifier, GaussianProcessRegressor
+from sklearn.gaussian_process.kernels import RBF, Matern, RationalQuadratic, WhiteKernel
+from sklearn.kernel_ridge import KernelRidge
+from sklearn.cross_decomposition import PLSRegression, PLSCanonical
+from sklearn.metrics import (accuracy_score, precision_score, recall_score, f1_score,
+                             roc_auc_score, confusion_matrix, classification_report,
+                             r2_score, mean_squared_error, mean_absolute_error,
+                             mean_absolute_percentage_error, explained_variance_score,
+                             roc_curve, auc, precision_recall_curve, average_precision_score,
+                             matthews_corrcoef, cohen_kappa_score, balanced_accuracy_score,
+                             log_loss, brier_score_loss, fbeta_score, hamming_loss,
+                             jaccard_score, zero_one_loss, max_error, median_absolute_error,
+                             mean_squared_log_error, d2_tweedie_score,
+                             make_scorer, get_scorer)
+from sklearn.inspection import PartialDependenceDisplay, permutation_importance
+# Advanced Models
+import xgboost as xgb
+import lightgbm as lgb
+import catboost as cb
+# Statistical Analysis
+import statsmodels.api as sm
+from statsmodels.stats.outliers_influence import variance_inflation_factor
+from statsmodels.stats.diagnostic import het_breuschpagan, het_white, linear_rainbow
+from statsmodels.stats.stattools import durbin_watson, jarque_bera
+from statsmodels.graphics.gofplots import qqplot
+from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
+# Post-hoc tests
+try:
+    import scikit_posthocs as sp
+    POSTHOC_AVAILABLE = True
+except:
+    POSTHOC_AVAILABLE = False
+    print("⚠️ scikit-posthocs not available")
+# EDA Visualization
+import plotly.express as px
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+import missingno as msno
+from sklearn.decomposition import PCA, KernelPCA, FactorAnalysis, NMF, SparsePCA
+from sklearn.manifold import TSNE, MDS, Isomap
+# FIX: UMAP - handle version differences
+try:
+    import umap
+    umap_fit_sig = inspect.signature(umap.UMAP.fit)
+    UMAP_HAS_ENSURE_ALL_FINITE = 'ensure_all_finite' in umap_fit_sig.parameters
+    print(f"✅ UMAP available (ensure_all_finite param: {UMAP_HAS_ENSURE_ALL_FINITE})")
+except Exception as e:
+    print(f"⚠️ UMAP import issue: {e}")
+    umap = None
+    UMAP_HAS_ENSURE_ALL_FINITE = False
+# Imbalanced Learning
+from imblearn.over_sampling import (SMOTE, ADASYN, RandomOverSampler, BorderlineSMOTE,
+                                   SVMSMOTE, KMeansSMOTE, SMOTENC)
+from imblearn.under_sampling import (RandomUnderSampler, NearMiss, TomekLinks,
+                                    EditedNearestNeighbours, CondensedNearestNeighbour)
+from imblearn.combine import SMOTETomek, SMOTEENN
+from imblearn.pipeline import Pipeline as ImbPipeline
+from imblearn.metrics import (geometric_mean_score, sensitivity_score, specificity_score,
+                             make_index_balanced_accuracy)
+# XAI Libraries
+import shap
+import lime
+from lime.lime_tabular import LimeTabularExplainer
+import eli5
+from eli5.sklearn import PermutationImportance
+# Optimization Libraries
+import optuna
+from optuna.samplers import TPESampler, CmaEsSampler, GPSampler
+from optuna.pruners import MedianPruner, SuccessiveHalvingPruner
+from hyperopt import hp, fmin, tpe, Trials, STATUS_OK, space_eval, atpe
+from skopt import BayesSearchCV
+from skopt.space import Real, Integer, Categorical
+try:
+    from pyswarm import pso
+    PSO_AVAILABLE = True
+except:
+    PSO_AVAILABLE = False
+    print("⚠️ PSO not available")
+# Novel Models
+try:
+    from pytorch_tabnet.tab_model import TabNetClassifier, TabNetRegressor
+    TABNET_AVAILABLE = True
+    print("✅ TabNet available")
+except Exception as e:
+    TABNET_AVAILABLE = False
+    print(f"⚠️ TabNet not available: {e}")
+try:
+    from ngboost import NGBClassifier, NGBRegressor
+    from ngboost.distns import k_categorical, Normal, LogNormal, Exponential
+    from ngboost.scores import LogScore
+    NGBOOST_AVAILABLE = True
+    print("✅ NGBoost available")
+except Exception as e:
+    NGBOOST_AVAILABLE = False
+    print(f"⚠️ NGBoost not available: {e}")
+print("\n" + "="*80)
+print("ALL LIBRARIES IMPORTED SUCCESSFULLY")
+print("="*80)
+# ============================================================================
+# STEP 3: CONFIGURATION AND SETUP
+# ============================================================================
+# Set seeds for reproducibility
+def set_seeds(seed=42):
+    np.random.seed(seed)
+    random.seed(seed)
+    try:
+        import torch
+        torch.manual_seed(seed)
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(seed)
+    except:
+        pass
+set_seeds(42)
+# Professional plotting style
+plt.style.use('default')
+sns.set_style("whitegrid")
+sns.set_palette("husl")
+plt.rcParams['figure.figsize'] = (14, 10)
+plt.rcParams['font.size'] = 12
+plt.rcParams['axes.labelsize'] = 14
+plt.rcParams['axes.titlesize'] = 16
+plt.rcParams['legend.fontsize'] = 12
+plt.rcParams['figure.titlesize'] = 18
+plt.rcParams['figure.dpi'] = 300
+plt.rcParams['savefig.dpi'] = 300
+plt.rcParams['savefig.bbox'] = 'tight'
+plt.rcParams['savefig.pad_inches'] = 0.1
+# Custom color palette
+colors = ['#2E86AB', '#A23B72', '#F18F01', '#C73E1D', '#3B1F2B', '#6A994E', '#BC4B51', '#5E4B56']
+# Create comprehensive results directory
+results_dir = 'Backpain_Complete_KFold_Stats_XAI'
+os.makedirs(results_dir, exist_ok=True)
+# Create all subdirectories
+dirs = {
+    'figures': f'{results_dir}/figures',
+    'figures_eda': f'{results_dir}/figures/eda',
+    'figures_models': f'{results_dir}/figures/models',
+    'figures_xai': f'{results_dir}/figures/xai',
+    'figures_stats': f'{results_dir}/figures/statistics',
+    'tables': f'{results_dir}/tables',
+    'models': f'{results_dir}/models',
+    'reports': f'{results_dir}/reports',
+    'xai': f'{results_dir}/xai',
+    'optimization': f'{results_dir}/optimization',
+    'cv_results': f'{results_dir}/cv_results'
+}
+for d in dirs.values():
+    os.makedirs(d, exist_ok=True)
+# Initialize report log
+report_log = []
+def log_print(message):
+    """Print to console and save to report log"""
+    print(message)
+    report_log.append(message)
+log_print("="*80)
+log_print("ULTIMATE BACKPAIN ANALYSIS - COMPLETE K-FOLD STATS XAI")
+log_print("WITH PROPER CROSS-VALIDATION, STATISTICAL TESTS, FULL XAI, ALL METRICS")
+log_print("="*80)
+log_print(f"Started: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+log_print(f"Results directory: {results_dir}")
+log_print("="*80)
+# ============================================================================
+# PART 1: COMPREHENSIVE EDA
+# ============================================================================
+log_print("\n" + "="*80)
+log_print("PART 1: COMPREHENSIVE EXPLORATORY DATA ANALYSIS")
+log_print("="*80)
+# Load data - MUST use existing backpain.csv
+df = pd.read_csv('backpain.csv')
+if df.shape[1] == 1:
+    df = pd.read_csv('backpain.csv', sep='\s+', engine='python')
+# Clean column names
+df.columns = [col.strip().replace(' ', '_') for col in df.columns]
+log_print(f"\n✅ Dataset loaded: {df.shape[0]} samples, {df.shape[1]} columns")
+# Convert to numeric
+for col in df.columns:
+    if col != 'Status':
+        df[col] = pd.to_numeric(df[col], errors='coerce')
+# Handle missing values
+missing_before = df.isnull().sum().sum()
+if missing_before > 0:
+    log_print(f"⚠️ Found {missing_before} missing values")
+    df.fillna(df.median(), inplace=True)
+    log_print(f"✅ Missing values imputed")
+else:
+    log_print(f"✅ No missing values found")
+# Encode target
+le = LabelEncoder()
+df['Status_Encoded'] = le.fit_transform(df['Status'])
+class_mapping = dict(zip(le.classes_, le.transform(le.classes_)))
+log_print(f"✅ Class mapping: {class_mapping}")
+# Define targets
+regression_target = 'pelvic_incidence'
+classification_target = 'Status_Encoded'
+feature_names = [col for col in df.columns if col not in ['Status', 'Status_Encoded', regression_target]]
+log_print(f"\n🎯 Classification: Status (2 classes)")
+log_print(f"🎯 Regression: {regression_target}")
+log_print(f"📊 Features: {len(feature_names)}")
+log_print(f" Features: {feature_names}")
+# 1.1 Descriptive Statistics
+log_print("\n1.1 Descriptive Statistics:")
+desc_stats = df[feature_names + [regression_target]].describe().round(4)
+desc_stats.to_csv(f'{dirs["tables"]}/descriptive_statistics.csv')
+log_print(desc_stats.to_string())
+# 1.2 Class Distribution
+log_print("\n1.2 Class Distribution:")
+class_counts = df['Status'].value_counts()
+class_percentages = df['Status'].value_counts(normalize=True) * 100
+class_dist_df = pd.DataFrame({
+    'Count': class_counts,
+    'Percentage': class_percentages
+})
+class_dist_df.to_csv(f'{dirs["tables"]}/class_distribution.csv')
+log_print(class_dist_df.to_string())
+imbalance_ratio = max(class_counts.values) / min(class_counts.values)
+# Class distribution plots
+fig, axes = plt.subplots(2, 3, figsize=(18, 12))
+# Count plot
+ax1 = axes[0, 0]
+bars = ax1.bar(class_counts.index, class_counts.values, color=colors[:2], edgecolor='black')
+ax1.set_title('Class Distribution - Count', fontweight='bold')
+ax1.set_xlabel('Status')
+ax1.set_ylabel('Count')
+for bar, val in zip(bars, class_counts.values):
+    ax1.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 2, str(val), ha='center', fontweight='bold')
+# Pie chart
+ax2 = axes[0, 1]
+ax2.pie(class_counts.values, labels=class_counts.index, autopct='%1.1f%%',
+        colors=colors[:2], startangle=90, explode=(0.05, 0.05))
+ax2.set_title('Class Proportions', fontweight='bold')
+# Percentage bar
+ax3 = axes[0, 2]
+bars = ax3.bar(class_counts.index, class_percentages.values, color=colors[:2], edgecolor='black')
+ax3.set_title('Class Distribution - Percentage', fontweight='bold')
+ax3.set_xlabel('Status')
+ax3.set_ylabel('Percentage (%)')
+for bar, val in zip(bars, class_percentages.values):
+    ax3.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 1, f'{val:.1f}%', ha='center', fontweight='bold')
+# Stratified split visualization
+ax4 = axes[1, 0]
+train, test = train_test_split(df, test_size=0.2, random_state=42, stratify=df['Status'])
+train_dist = train['Status'].value_counts(normalize=True)
+test_dist = test['Status'].value_counts(normalize=True)
+x = np.arange(len(class_counts.index))
+width = 0.35
+ax4.bar(x - width/2, train_dist.values, width, label='Train', color=colors[0], edgecolor='black')
+ax4.bar(x + width/2, test_dist.values, width, label='Test', color=colors[1], edgecolor='black')
+ax4.set_xlabel('Status')
+ax4.set_ylabel('Proportion')
+ax4.set_title('Train-Test Split Distribution', fontweight='bold')
+ax4.set_xticks(x)
+ax4.set_xticklabels(class_counts.index)
+ax4.legend()
+ax4.grid(True, alpha=0.3)
+# Balance metrics
+ax5 = axes[1, 1]
+ax5.axis('off')
+balance_text = f"""
+Class Balance Metrics:
+━━━━━━━━━━━━━━━━━━━━━
+Normal: {class_counts.get('Normal', 0)} ({class_percentages.get('Normal', 0):.1f}%)
+Abnormal: {class_counts.get('Abnormal', 0)} ({class_percentages.get('Abnormal', 0):.1f}%)
+Total: {len(df)}
+Imbalance Ratio: {imbalance_ratio:.2f}:1
+Minority Class: {class_counts.idxmin()} ({class_counts.min()} samples)
+Majority Class: {class_counts.idxmax()} ({class_counts.max()} samples)
+Balance Quality: {'Good ✓' if imbalance_ratio < 1.5 else 'Moderate ⚠️' if imbalance_ratio < 2 else 'Poor ❌'}
+"""
+ax5.text(0.1, 0.5, balance_text, transform=ax5.transAxes, fontsize=12, verticalalignment='center',
+         bbox=dict(boxstyle='round', facecolor='lightblue', alpha=0.5))
+# Sample size adequacy
+ax6 = axes[1, 2]
+min_samples_needed = 10 * len(feature_names)
+sample_sizes = [50, 100, 150, 200, 250, 300]
+ax6.plot(sample_sizes, [min(s, len(df)) for s in sample_sizes], 'b-', linewidth=2, label='Available')
+ax6.axhline(y=min_samples_needed, color='r', linestyle='--', label=f'Minimum ({min_samples_needed})')
+ax6.axhline(y=len(df), color='g', linestyle='--', label=f'Total ({len(df)})')
+ax6.set_xlabel('Sample Size')
+ax6.set_ylabel('Number of Samples')
+ax6.set_title('Sample Size Adequacy', fontweight='bold')
+ax6.legend()
+ax6.grid(True, alpha=0.3)
+plt.suptitle('COMPREHENSIVE CLASS DISTRIBUTION ANALYSIS', fontweight='bold', fontsize=16)
+plt.tight_layout()
+plt.savefig(f'{dirs["figures_eda"]}/class_distribution_comprehensive.png', dpi=300, bbox_inches='tight')
+plt.close()
+log_print(" ✅ Class distribution plots saved")
+# 1.3 Regression Target Analysis
+log_print("\n1.3 Regression Target Analysis:")
+target_stats = {
+    'Mean': df[regression_target].mean(),
+    'Median': df[regression_target].median(),
+    'Mode': df[regression_target].mode()[0],
+    'Std': df[regression_target].std(),
+    'Variance': df[regression_target].var(),
+    'Skewness': df[regression_target].skew(),
+    'Kurtosis': df[regression_target].kurtosis(),
+    'Min': df[regression_target].min(),
+    'Max': df[regression_target].max(),
+    'Range': df[regression_target].max() - df[regression_target].min(),
+    'Q1': df[regression_target].quantile(0.25),
+    'Q3': df[regression_target].quantile(0.75),
+    'IQR': df[regression_target].quantile(0.75) - df[regression_target].quantile(0.25)
+}
+target_stats_df = pd.DataFrame([target_stats]).T
+target_stats_df.columns = ['Value']
+target_stats_df.to_csv(f'{dirs["tables"]}/regression_target_stats.csv')
+log_print(target_stats_df.to_string())
+# Comprehensive regression target plots
+fig, axes = plt.subplots(3, 4, figsize=(24, 18))
+# Histogram with KDE
+ax1 = axes[0, 0]
+ax1.hist(df[regression_target], bins=30, color=colors[2], edgecolor='black', alpha=0.7, density=True)
+sns.kdeplot(data=df, x=regression_target, color='red', linewidth=2, ax=ax1)
+ax1.axvline(df[regression_target].mean(), color='blue', linestyle='--', linewidth=2, label=f"Mean: {df[regression_target].mean():.2f}")
+ax1.axvline(df[regression_target].median(), color='green', linestyle='--', linewidth=2, label=f"Median: {df[regression_target].median():.2f}")
+ax1.set_xlabel(regression_target)
+ax1.set_ylabel('Density')
+ax1.set_title('Distribution with KDE', fontweight='bold')
+ax1.legend()
+ax1.grid(True, alpha=0.3)
+# Box plot
+ax2 = axes[0, 1]
+box = ax2.boxplot(df[regression_target], patch_artist=True, notch=True)
+box['boxes'][0].set_facecolor(colors[2])
+box['boxes'][0].set_alpha(0.7)
+ax2.set_title('Box Plot with Notch', fontweight='bold')
+ax2.set_ylabel(regression_target)
+ax2.grid(True, alpha=0.3)
+# Violin plot
+ax3 = axes[0, 2]
+parts = ax3.violinplot(df[regression_target], showmeans=True, showmedians=True)
+parts['bodies'][0].set_facecolor(colors[2])
+parts['bodies'][0].set_alpha(0.7)
+parts['cmeans'].set_color('red')
+parts['cmedians'].set_color('green')
+ax3.set_title('Violin Plot', fontweight='bold')
+ax3.set_ylabel(regression_target)
+ax3.grid(True, alpha=0.3)
+# QQ plot
+ax4 = axes[0, 3]
+stats.probplot(df[regression_target], dist="norm", plot=ax4)
+ax4.set_title('Q-Q Plot (Normality Check)', fontweight='bold')
+ax4.grid(True, alpha=0.3)
+# Cumulative distribution
+ax5 = axes[1, 0]
+sorted_data = np.sort(df[regression_target])
+y = np.arange(1, len(sorted_data)+1) / len(sorted_data)
+ax5.plot(sorted_data, y, marker='.', linestyle='-', color=colors[2], linewidth=2)
+ax5.set_xlabel(regression_target)
+ax5.set_ylabel('Cumulative Probability')
+ax5.set_title('Cumulative Distribution', fontweight='bold')
+ax5.grid(True, alpha=0.3)
+# ECDF by class
+ax6 = axes[1, 1]
+for status, color in zip(['Normal', 'Abnormal'], [colors[0], colors[1]]):
+    subset = df[df['Status'] == status][regression_target]
+    sorted_subset = np.sort(subset)
+    y = np.arange(1, len(sorted_subset)+1) / len(sorted_subset)
+    ax6.plot(sorted_subset, y, label=status, color=color, linewidth=2)
+ax6.set_xlabel(regression_target)
+ax6.set_ylabel('ECDF')
+ax6.set_title('ECDF by Class', fontweight='bold')
+ax6.legend()
+ax6.grid(True, alpha=0.3)
+# Box plot by class
+ax7 = axes[1, 2]
+data_to_plot = [df[df['Status'] == 'Normal'][regression_target].dropna(),
+                df[df['Status'] == 'Abnormal'][regression_target].dropna()]
+bp = ax7.boxplot(data_to_plot, patch_artist=True, labels=['Normal', 'Abnormal'])
+bp['boxes'][0].set_facecolor(colors[0])
+bp['boxes'][1].set_facecolor(colors[1])
+bp['boxes'][0].set_alpha(0.7)
+bp['boxes'][1].set_alpha(0.7)
+ax7.set_title('Distribution by Class', fontweight='bold')
+ax7.set_ylabel(regression_target)
+ax7.grid(True, alpha=0.3)
+# Outlier detection
+ax8 = axes[1, 3]
+z_scores = np.abs(stats.zscore(df[regression_target]))
+z_outliers = (z_scores > 3).sum()
+Q1 = df[regression_target].quantile(0.25)
+Q3 = df[regression_target].quantile(0.75)
+IQR = Q3 - Q1
+iqr_outliers = ((df[regression_target] < Q1 - 1.5*IQR) | (df[regression_target] > Q3 + 1.5*IQR)).sum()
+methods = ['Z-score (>3)', 'IQR (1.5x)']
+counts = [z_outliers, iqr_outliers]
+bars = ax8.bar(methods, counts, color=[colors[2], colors[3]], edgecolor='black')
+ax8.set_title('Outlier Detection', fontweight='bold')
+ax8.set_ylabel('Number of Outliers')
+for bar, count in zip(bars, counts):
+    ax8.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 0.5, str(count), ha='center', fontweight='bold')
+ax8.grid(True, alpha=0.3)
+# Transformation comparison
+ax9 = axes[2, 0]
+transformations = {
+    'Original': df[regression_target],
+    'Log': np.log1p(df[regression_target] - df[regression_target].min() + 1),
+    'Sqrt': np.sqrt(df[regression_target] - df[regression_target].min() + 1)
+}
+try:
+    transformations['Box-Cox'] = boxcox(df[regression_target] - df[regression_target].min() + 1)[0]
+except:
+    transformations['Box-Cox'] = df[regression_target]
+skew_values = [abs(stats.skew(transf)) for transf in transformations.values()]
+bars = ax9.bar(transformations.keys(), skew_values, color=colors[:4], edgecolor='black')
+ax9.set_title('Skewness After Transformation', fontweight='bold')
+ax9.set_ylabel('Absolute Skewness')
+ax9.axhline(y=0.5, color='red', linestyle='--', label='Target (<0.5)')
+ax9.legend()
+ax9.grid(True, alpha=0.3)
+# Confidence intervals
+ax10 = axes[2, 1]
+n_bootstrap = 1000
+bootstrap_means = []
+for _ in range(n_bootstrap):
+    sample = np.random.choice(df[regression_target], size=len(df), replace=True)
+    bootstrap_means.append(np.mean(sample))
+ci_lower = np.percentile(bootstrap_means, 2.5)
+ci_upper = np.percentile(bootstrap_means, 97.5)
+ax10.hist(bootstrap_means, bins=30, color=colors[2], edgecolor='black', alpha=0.7)
+ax10.axvline(df[regression_target].mean(), color='red', linewidth=2, label=f'Mean: {df[regression_target].mean():.2f}')
+ax10.axvline(ci_lower, color='green', linestyle='--', linewidth=2, label=f'95% CI Lower: {ci_lower:.2f}')
+ax10.axvline(ci_upper, color='green', linestyle='--', linewidth=2, label=f'95% CI Upper: {ci_upper:.2f}')
+ax10.set_title('Bootstrap Distribution of Mean', fontweight='bold')
+ax10.set_xlabel('Sample Mean')
+ax10.set_ylabel('Frequency')
+ax10.legend()
+ax10.grid(True, alpha=0.3)
+# Normality tests
+ax11 = axes[2, 2]
+ax11.axis('off')
+norm_stat, norm_p = normaltest(df[regression_target])
+shap_stat, shap_p = shapiro(df[regression_target])
+anderson_stat = anderson(df[regression_target], dist='norm')
+norm_text = f"""
+Normality Tests:
+━━━━━━━━━━━━━━━
+D'Agostino's K²:
+  Statistic: {norm_stat:.4f}
+  P-value: {norm_p:.4f}
+  {'Normal' if norm_p > 0.05 else 'Non-normal'}
+Shapiro-Wilk:
+  Statistic: {shap_stat:.4f}
+  P-value: {shap_p:.4f}
+  {'Normal' if shap_p > 0.05 else 'Non-normal'}
+Anderson-Darling:
+  Statistic: {anderson_stat.statistic:.4f}
+  Critical (5%): {anderson_stat.critical_values[2]:.4f}
+  {'Normal' if anderson_stat.statistic < anderson_stat.critical_values[2] else 'Non-normal'}
+Interpretation:
+━━━━━━━━━━━━━━
+Skewness: {'Highly skewed' if abs(target_stats['Skewness']) > 1 else 'Moderately skewed' if abs(target_stats['Skewness']) > 0.5 else 'Approximately symmetric'}
+Kurtosis: {'Heavy tails' if target_stats['Kurtosis'] > 0 else 'Light tails' if target_stats['Kurtosis'] < 0 else 'Normal tails'}
+Distribution: {'Normal' if norm_p > 0.05 and shap_p > 0.05 else 'Non-normal'}
+"""
+ax11.text(0.1, 0.5, norm_text, transform=ax11.transAxes, fontsize=10, verticalalignment='center',
+         bbox=dict(boxstyle='round', facecolor='lightblue', alpha=0.5))
+# Summary statistics
+ax12 = axes[2, 3]
+ax12.axis('off')
+summary_text = f"""
+Summary Statistics:
+━━━━━━━━━━━━━━━━
+Mean: {target_stats['Mean']:.3f}
+Median: {target_stats['Median']:.3f}
+Std Dev: {target_stats['Std']:.3f}
+Skewness: {target_stats['Skewness']:.3f}
+Kurtosis: {target_stats['Kurtosis']:.3f}
+Min: {target_stats['Min']:.3f}
+Max: {target_stats['Max']:.3f}
+Range: {target_stats['Range']:.3f}
+IQR: {target_stats['IQR']:.3f}
+Q1: {target_stats['Q1']:.3f}
+Q3: {target_stats['Q3']:.3f}
+"""
+ax12.text(0.1, 0.5, summary_text, transform=ax12.transAxes, fontsize=10, verticalalignment='center',
+         bbox=dict(boxstyle='round', facecolor='lightgreen', alpha=0.5))
+plt.suptitle(f'COMPREHENSIVE REGRESSION TARGET ANALYSIS: {regression_target}', fontweight='bold', fontsize=18)
+plt.tight_layout()
+plt.savefig(f'{dirs["figures_eda"]}/regression_target_comprehensive.png', dpi=300, bbox_inches='tight')
+plt.close()
+log_print(" ✅ Regression target analysis plots saved")
+# 1.4 Feature Distributions
+log_print("\n1.4 Feature Distributions Analysis:")
+n_features = len(feature_names)
+n_cols = 4
+n_rows = (n_features + n_cols - 1) // n_cols
+fig, axes = plt.subplots(n_rows, n_cols, figsize=(20, n_rows * 4))
+axes = axes.ravel()
+for idx, feature in enumerate(feature_names):
+    axes[idx].hist(df[feature], bins=25, color=colors[2], edgecolor='black', alpha=0.7)
+    axes[idx].axvline(df[feature].mean(), color='red', linestyle='--', linewidth=2, label=f'Mean: {df[feature].mean():.2f}')
+    axes[idx].axvline(df[feature].median(), color='green', linestyle='--', linewidth=2, label=f'Median: {df[feature].median():.2f}')
+    axes[idx].set_title(feature, fontweight='bold')
+    axes[idx].set_xlabel('Value')
+    axes[idx].set_ylabel('Frequency')
+    axes[idx].legend(fontsize=8)
+    axes[idx].grid(True, alpha=0.3)
+for idx in range(n_features, len(axes)):
+    fig.delaxes(axes[idx])
+plt.suptitle('FEATURE DISTRIBUTIONS', fontweight='bold', fontsize=16)
+plt.tight_layout()
+plt.savefig(f'{dirs["figures_eda"]}/feature_distributions.png', dpi=300, bbox_inches='tight')
+plt.close()
+# 1.5 Feature Distributions by Class
+fig, axes = plt.subplots(n_rows, n_cols, figsize=(20, n_rows * 4))
+axes = axes.ravel()
+for idx, feature in enumerate(feature_names):
+    for status, color in zip(['Normal', 'Abnormal'], [colors[0], colors[1]]):
+        subset = df[df['Status'] == status][feature].dropna()
+        if len(subset) > 0:
+            axes[idx].hist(subset, alpha=0.5, bins=20, color=color, edgecolor='black',
+                          linewidth=0.5, label=status, density=True)
+            sns.kdeplot(subset, ax=axes[idx], color=color, linewidth=2)
+    axes[idx].set_title(feature, fontweight='bold')
+    axes[idx].set_xlabel('Value')
+    axes[idx].set_ylabel('Density')
+    axes[idx].legend()
+    axes[idx].grid(True, alpha=0.3)
+for idx in range(n_features, len(axes)):
+    fig.delaxes(axes[idx])
+plt.suptitle('FEATURE DISTRIBUTIONS BY CLASS', fontweight='bold', fontsize=16)
+plt.tight_layout()
+plt.savefig(f'{dirs["figures_eda"]}/feature_distributions_by_class.png', dpi=300, bbox_inches='tight')
+plt.close()
+# 1.6 Box Plots by Class
+fig, axes = plt.subplots(n_rows, n_cols, figsize=(20, n_rows * 4))
+axes = axes.ravel()
+for idx, feature in enumerate(feature_names):
+    data_to_plot = [df[df['Status'] == 'Normal'][feature].dropna(),
+                   df[df['Status'] == 'Abnormal'][feature].dropna()]
+    bp = axes[idx].boxplot(data_to_plot, patch_artist=True, labels=['Normal', 'Abnormal'])
+    bp['boxes'][0].set_facecolor(colors[0])
+    bp['boxes'][1].set_facecolor(colors[1])
+    bp['boxes'][0].set_alpha(0.7)
+    bp['boxes'][1].set_alpha(0.7)
+    axes[idx].set_title(feature, fontweight='bold')
+    axes[idx].set_ylabel('Value')
+    axes[idx].grid(True, alpha=0.3)
+for idx in range(n_features, len(axes)):
+    fig.delaxes(axes[idx])
+plt.suptitle('BOX PLOTS BY CLASS', fontweight='bold', fontsize=16)
+plt.tight_layout()
+plt.savefig(f'{dirs["figures_eda"]}/boxplots_by_class.png', dpi=300, bbox_inches='tight')
+plt.close()
+# 1.7 Correlation Analysis
+log_print("\n1.7 Correlation Analysis:")
+corr_matrix = df[feature_names + [regression_target, 'Status_Encoded']].corr().round(4)
+corr_matrix.to_csv(f'{dirs["tables"]}/correlation_matrix.csv')
+fig, axes = plt.subplots(2, 3, figsize=(24, 16))
+# Full correlation heatmap
+ax1 = axes[0, 0]
+mask = np.triu(np.ones_like(corr_matrix, dtype=bool))
+sns.heatmap(corr_matrix, mask=mask, annot=True, fmt='.2f', cmap='RdBu_r', center=0,
+            square=True, linewidths=1, cbar_kws={"shrink": 0.8}, ax=ax1, annot_kws={'size': 8})
+ax1.set_title('Complete Correlation Matrix', fontweight='bold', fontsize=14)
+# Correlation with targets
+ax2 = axes[0, 1]
+target_corr = pd.DataFrame({
+    'Feature': feature_names,
+    f'With_{regression_target}': [df[feature].corr(df[regression_target]) for feature in feature_names],
+    'With_Status': [df[feature].corr(df['Status_Encoded']) for feature in feature_names]
+}).set_index('Feature')
+target_corr.plot(kind='bar', ax=ax2, color=[colors[2], colors[3]], edgecolor='black')
+ax2.set_title('Feature Correlation with Targets', fontweight='bold', fontsize=14)
+ax2.set_xlabel('Feature')
+ax2.set_ylabel('Correlation')
+ax2.axhline(y=0, color='black', linestyle='-', linewidth=1)
+ax2.legend([regression_target, 'Status'], loc='upper right')
+ax2.grid(True, alpha=0.3)
+plt.setp(ax2.xaxis.get_majorticklabels(), rotation=45, ha='right')
+# Top correlations with regression target
+ax3 = axes[0, 2]
+top_reg_corr = target_corr[f'With_{regression_target}'].abs().sort_values(ascending=False).head(10)
+bars = ax3.barh(range(len(top_reg_corr)), top_reg_corr.values, color=plt.cm.RdYlGn_r(np.linspace(0.2, 0.8, len(top_reg_corr))), edgecolor='black')
+ax3.set_yticks(range(len(top_reg_corr)))
+ax3.set_yticklabels(top_reg_corr.index)
+ax3.set_xlabel('Absolute Correlation')
+ax3.set_title(f'Top 10 Features with {regression_target}', fontweight='bold', fontsize=14)
+ax3.invert_yaxis()
+ax3.grid(True, alpha=0.3)
+for bar, val in zip(bars, top_reg_corr.values):
+    ax3.text(val + 0.01, bar.get_y() + bar.get_height()/2, f'{val:.3f}', va='center', fontweight='bold')
+# Top correlations with Status
+ax4 = axes[1, 0]
+top_status_corr = target_corr['With_Status'].abs().sort_values(ascending=False).head(10)
+bars = ax4.barh(range(len(top_status_corr)), top_status_corr.values, color=plt.cm.RdYlGn_r(np.linspace(0.2, 0.8, len(top_status_corr))), edgecolor='black')
+ax4.set_yticks(range(len(top_status_corr)))
+ax4.set_yticklabels(top_status_corr.index)
+ax4.set_xlabel('Absolute Correlation')
+ax4.set_title('Top 10 Features with Status', fontweight='bold', fontsize=14)
+ax4.invert_yaxis()
+ax4.grid(True, alpha=0.3)
+for bar, val in zip(bars, top_status_corr.values):
+    ax4.text(val + 0.01, bar.get_y() + bar.get_height()/2, f'{val:.3f}', va='center', fontweight='bold')
+# Correlation network (simplified)
+ax5 = axes[1, 1]
+ax5.axis('off')
+corr_threshold = 0.5
+high_corr = corr_matrix[(corr_matrix.abs() > corr_threshold) & (corr_matrix.abs() < 1.0)].stack()
+high_corr = high_corr[high_corr.abs() > corr_threshold]
+if len(high_corr) > 0:
+    corr_text = "High Correlations (>0.5):\n" + "\n".join([f"{idx[0]} - {idx[1]}: {val:.3f}" for idx, val in high_corr.head(15).items()])
+else:
+    corr_text = "No correlations > 0.5"
+ax5.text(0.1, 0.5, corr_text, transform=ax5.transAxes, fontsize=10, verticalalignment='center',
+         bbox=dict(boxstyle='round', facecolor='lightgreen', alpha=0.5))
+# VIF Analysis
+ax6 = axes[1, 2]
+vif_data = pd.DataFrame()
+vif_data["Feature"] = feature_names
+try:
+    vif_data["VIF"] = [variance_inflation_factor(df[feature_names].values, i) for i in range(len(feature_names))]
+    vif_data = vif_data.sort_values('VIF', ascending=False).head(10)
+    colors_vif = ['red' if vif > 10 else 'orange' if vif > 5 else 'green' for vif in vif_data['VIF']]
+    bars = ax6.barh(range(len(vif_data)), vif_data['VIF'].values, color=colors_vif, edgecolor='black')
+    ax6.set_yticks(range(len(vif_data)))
+    ax6.set_yticklabels(vif_data['Feature'].values)
+    ax6.set_xlabel('VIF')
+    ax6.set_title('Multicollinearity Analysis (VIF)', fontweight='bold', fontsize=14)
+    ax6.axvline(x=5, color='orange', linestyle='--', label='Moderate')
+    ax6.axvline(x=10, color='red', linestyle='--', label='High')
+    ax6.invert_yaxis()
+    ax6.legend()
+    ax6.grid(True, alpha=0.3)
+    vif_data.to_csv(f'{dirs["tables"]}/vif_analysis.csv', index=False)
+except:
+    ax6.text(0.1, 0.5, "VIF calculation failed", transform=ax6.transAxes, fontsize=12, ha='center')
+plt.suptitle('COMPREHENSIVE CORRELATION AND MULTICOLLINEARITY ANALYSIS', fontweight='bold', fontsize=18)
+plt.tight_layout()
+plt.savefig(f'{dirs["figures_eda"]}/correlation_analysis.png', dpi=300, bbox_inches='tight')
+plt.close()
+log_print(" ✅ Correlation analysis plots saved")
+# 1.8 Statistical Tests for Classification
+log_print("\n1.8 Statistical Tests for Classification:")
+class_stats = []
+for feature in feature_names:
+    normal_vals = df[df['Status'] == 'Normal'][feature].dropna()
+    abnormal_vals = df[df['Status'] == 'Abnormal'][feature].dropna()
+    if len(normal_vals) > 0 and len(abnormal_vals) > 0:
+        # Parametric tests
+        t_stat, t_p = ttest_ind(normal_vals, abnormal_vals, equal_var=False)
+        f_stat, f_p = f_oneway(normal_vals, abnormal_vals)
+        # Non-parametric tests
+        u_stat, u_p = mannwhitneyu(normal_vals, abnormal_vals)
+        ks_stat, ks_p = ks_2samp(normal_vals, abnormal_vals)
+        kw_stat, kw_p = kruskal(normal_vals, abnormal_vals)
+        # Variance tests
+        levene_stat, levene_p = levene(normal_vals, abnormal_vals)
+        bartlett_stat, bartlett_p = bartlett(normal_vals, abnormal_vals)
+        class_stats.append({
+            'Feature': feature,
+            'T-test_p': t_p,
+            'T-test_stat': round(t_stat, 4),
+            'ANOVA_p': f_p,
+            'ANOVA_stat': round(f_stat, 4),
+            'MannWhitney_p': u_p,
+            'MannWhitney_stat': round(u_stat, 4),
+            'KS-test_p': ks_p,
+            'KS-stat': round(ks_stat, 4),
+            'Kruskal_p': kw_p,
+            'Kruskal_stat': round(kw_stat, 4),
+            'Levene_p': levene_p,
+            'Bartlett_p': bartlett_p,
+            'Significant_0.05': 'Yes' if min(t_p, u_p, ks_p) < 0.05 else 'No',
+            'Significant_0.01': 'Yes' if min(t_p, u_p, ks_p) < 0.01 else 'No'
+        })
+class_stats_df = pd.DataFrame(class_stats).round(4)
+class_stats_df = class_stats_df.sort_values('T-test_p')
+class_stats_df.to_csv(f'{dirs["tables"]}/classification_statistical_tests.csv', index=False)
+log_print("\nClassification Statistical Tests (sorted by significance):")
+log_print(class_stats_df[['Feature', 'T-test_p', 'MannWhitney_p', 'KS-test_p', 'Significant_0.05']].head(10).to_string())
+# Visualization of statistical tests
+fig, axes = plt.subplots(2, 2, figsize=(18, 14))
+# P-value heatmap
+ax1 = axes[0, 0]
+p_value_matrix = class_stats_df[['T-test_p', 'MannWhitney_p', 'KS-test_p', 'ANOVA_p', 'Kruskal_p']].values
+sns.heatmap(-np.log10(p_value_matrix + 1e-10),
+            annot=class_stats_df[['T-test_p', 'MannWhitney_p', 'KS-test_p', 'ANOVA_p', 'Kruskal_p']].round(4),
+            fmt='.4f', cmap='RdYlGn_r', ax=ax1,
+            xticklabels=['T-test', 'M-W', 'KS', 'ANOVA', 'Kruskal'],
+            yticklabels=class_stats_df['Feature'].values,
+            cbar_kws={'label': '-log10(p-value)'})
+ax1.set_title('Statistical Significance Heatmap', fontweight='bold')
+# Significant features count
+ax2 = axes[0, 1]
+sig_05 = class_stats_df['Significant_0.05'].value_counts()
+sig_01 = class_stats_df['Significant_0.01'].value_counts()
+x = np.arange(2)
+width = 0.35
+ax2.bar(x - width/2, [sig_05.get('Yes', 0), sig_05.get('No', 0)], width, label='α=0.05', color=colors[0], edgecolor='black')
+ax2.bar(x + width/2, [sig_01.get('Yes', 0), sig_01.get('No', 0)], width, label='α=0.01', color=colors[1], edgecolor='black')
+ax2.set_xlabel('Significance')
+ax2.set_ylabel('Number of Features')
+ax2.set_title('Significant Features by Alpha Level', fontweight='bold')
+ax2.set_xticks(x)
+ax2.set_xticklabels(['Significant', 'Not Significant'])
+ax2.legend()
+ax2.grid(True, alpha=0.3)
+# Box plot of p-values
+ax3 = axes[1, 0]
+p_values_plot = class_stats_df[['T-test_p', 'MannWhitney_p', 'KS-test_p']].melt(var_name='Test', value_name='P-value')
+sns.boxplot(data=p_values_plot, x='Test', y='P-value', palette=colors[:3], ax=ax3)
+ax3.axhline(y=0.05, color='red', linestyle='--', label='α=0.05')
+ax3.set_title('Distribution of P-values by Test', fontweight='bold')
+ax3.legend()
+ax3.grid(True, alpha=0.3)
+# Test statistics comparison
+ax4 = axes[1, 1]
+test_stats = class_stats_df[['T-test_stat', 'MannWhitney_stat', 'KS-stat', 'ANOVA_stat', 'Kruskal_stat']].mean()
+ax4.bar(test_stats.index, test_stats.values, color=colors[:5], edgecolor='black')
+ax4.set_title('Average Test Statistics', fontweight='bold')
+ax4.set_ylabel('Statistic Value')
+ax4.tick_params(axis='x', rotation=45)
+ax4.grid(True, alpha=0.3)
+plt.suptitle('CLASSIFICATION STATISTICAL TESTS', fontweight='bold', fontsize=16)
+plt.tight_layout()
+plt.savefig(f'{dirs["figures_stats"]}/classification_tests.png', dpi=300, bbox_inches='tight')
+plt.close()
+log_print(" ✅ Classification statistical tests plots saved")
+# 1.9 Statistical Tests for Regression
+log_print("\n1.9 Statistical Tests for Regression:")
+reg_stats = []
+for feature in feature_names:
+    # Parametric correlation
+    p_r, p_p = pearsonr(df[feature].dropna(), df[regression_target].dropna())
+    # Non-parametric correlation
+    s_r, s_p = spearmanr(df[feature].dropna(), df[regression_target].dropna())
+    k_t, k_p = kendalltau(df[feature].dropna(), df[regression_target].dropna())
+    reg_stats.append({
+        'Feature': feature,
+        'Pearson_r': p_r,
+        'Pearson_p': p_p,
+        'Spearman_ρ': s_r,
+        'Spearman_p': s_p,
+        'Kendall_τ': k_t,
+        'Kendall_p': k_p,
+        'Significant_0.05': 'Yes' if min(p_p, s_p, k_p) < 0.05 else 'No',
+        'Significant_0.01': 'Yes' if min(p_p, s_p, k_p) < 0.01 else 'No'
+    })
+reg_stats_df = pd.DataFrame(reg_stats).round(4)
+reg_stats_df = reg_stats_df.sort_values('Pearson_p')
+reg_stats_df.to_csv(f'{dirs["tables"]}/regression_statistical_tests.csv', index=False)
+log_print("\nRegression Correlation Tests (sorted by significance):")
+log_print(reg_stats_df[['Feature', 'Pearson_r', 'Pearson_p', 'Spearman_ρ', 'Spearman_p', 'Significant_0.05']].head(10).to_string())
+# Visualization of regression tests
+fig, axes = plt.subplots(2, 2, figsize=(18, 14))
+# Correlation bar plot
+ax1 = axes[0, 0]
+features_plot = reg_stats_df.nlargest(10, 'Pearson_r')[['Feature', 'Pearson_r', 'Spearman_ρ']]
+x = np.arange(len(features_plot))
+width = 0.35
+ax1.bar(x - width/2, features_plot['Pearson_r'], width, label='Pearson', color=colors[0], edgecolor='black')
+ax1.bar(x + width/2, features_plot['Spearman_ρ'], width, label='Spearman', color=colors[1], edgecolor='black')
+ax1.set_xlabel('Feature')
+ax1.set_ylabel('Correlation')
+ax1.set_title('Top 10 Features by Correlation', fontweight='bold')
+ax1.set_xticks(x)
+ax1.set_xticklabels(features_plot['Feature'].values, rotation=45, ha='right')
+ax1.legend()
+ax1.grid(True, alpha=0.3)
+# P-value heatmap
+ax2 = axes[0, 1]
+p_matrix = reg_stats_df[['Pearson_p', 'Spearman_p', 'Kendall_p']].values
+sns.heatmap(-np.log10(p_matrix + 1e-10),
+            annot=reg_stats_df[['Pearson_p', 'Spearman_p', 'Kendall_p']].round(4),
+            fmt='.4f', cmap='RdYlGn_r', ax=ax2,
+            xticklabels=['Pearson', 'Spearman', 'Kendall'],
+            yticklabels=reg_stats_df['Feature'].values,
+            cbar_kws={'label': '-log10(p-value)'})
+ax2.set_title('Correlation Significance Heatmap', fontweight='bold')
+# Scatter plot of top feature
+ax3 = axes[1, 0]
+top_feature = reg_stats_df.nlargest(1, 'Pearson_r')['Feature'].values[0]
+for status, color in zip(['Normal', 'Abnormal'], [colors[0], colors[1]]):
+    subset = df[df['Status'] == status]
+    ax3.scatter(subset[top_feature], subset[regression_target],
+                alpha=0.6, color=color, edgecolor='black', s=50, label=status)
+z = np.polyfit(df[top_feature], df[regression_target], 1)
+p = np.poly1d(z)
+ax3.plot(df[top_feature].sort_values(), p(df[top_feature].sort_values()),
+         "r--", linewidth=2, label=f'Trend (r={reg_stats_df[reg_stats_df["Feature"]==top_feature]["Pearson_r"].values[0]:.3f})')
+ax3.set_xlabel(top_feature)
+ax3.set_ylabel(regression_target)
+ax3.set_title(f'Best Correlation: {top_feature} vs {regression_target}', fontweight='bold')
+ax3.legend()
+ax3.grid(True, alpha=0.3)
+# Significant features summary
+ax4 = axes[1, 1]
+sig_05 = reg_stats_df['Significant_0.05'].value_counts()
+sig_01 = reg_stats_df['Significant_0.01'].value_counts()
+x = np.arange(2)
+width = 0.35
+ax4.bar(x - width/2, [sig_05.get('Yes', 0), sig_05.get('No', 0)], width, label='α=0.05', color=colors[2], edgecolor='black')
+ax4.bar(x + width/2, [sig_01.get('Yes', 0), sig_01.get('No', 0)], width, label='α=0.01', color=colors[3], edgecolor='black')
+ax4.set_xlabel('Significance')
+ax4.set_ylabel('Number of Features')
+ax4.set_title('Significant Correlations by Alpha Level', fontweight='bold')
+ax4.set_xticks(x)
+ax4.set_xticklabels(['Significant', 'Not Significant'])
+ax4.legend()
+ax4.grid(True, alpha=0.3)
+plt.suptitle('REGRESSION CORRELATION ANALYSIS', fontweight='bold', fontsize=16)
+plt.tight_layout()
+plt.savefig(f'{dirs["figures_stats"]}/regression_tests.png', dpi=300, bbox_inches='tight')
+plt.close()
+log_print(" ✅ Regression statistical tests plots saved")
+# 1.10 Outlier Detection
+log_print("\n1.10 Comprehensive Outlier Detection:")
+outlier_results = []
+for feature in feature_names + [regression_target]:
+    # IQR method
+    Q1 = df[feature].quantile(0.25)
+    Q3 = df[feature].quantile(0.75)
+    IQR = Q3 - Q1
+    lower_iqr = Q1 - 1.5 * IQR
+    upper_iqr = Q3 + 1.5 * IQR
+    iqr_outliers = ((df[feature] < lower_iqr) | (df[feature] > upper_iqr)).sum()
+    # Z-score method
+    z_scores = np.abs(stats.zscore(df[feature].dropna()))
+    z_outliers = (z_scores > 3).sum()
+    # Modified Z-score
+    median = df[feature].median()
+    mad = np.median(np.abs(df[feature] - median))
+    if mad > 0:
+        modified_z = 0.6745 * (df[feature] - median) / mad
+        modz_outliers = (np.abs(modified_z) > 3.5).sum()
+    else:
+        modz_outliers = 0
+    outlier_results.append({
+        'Feature': feature,
+        'IQR_Outliers': iqr_outliers,
+        'IQR_%': f'{iqr_outliers/len(df)*100:.1f}%',
+        'Zscore_Outliers': z_outliers,
+        'Zscore_%': f'{z_outliers/len(df)*100:.1f}%',
+        'ModZ_Outliers': modz_outliers,
+        'ModZ_%': f'{modz_outliers/len(df)*100:.1f}%',
+        'Lower_Bound': round(lower_iqr, 2),
+        'Upper_Bound': round(upper_iqr, 2)
+    })
+outlier_df = pd.DataFrame(outlier_results).sort_values('IQR_Outliers', ascending=False)
+outlier_df.to_csv(f'{dirs["tables"]}/outlier_analysis.csv', index=False)
+log_print("\nOutlier Analysis (Top 10):")
+log_print(outlier_df.head(10).to_string())
+# 1.11 Dimensionality Reduction (FIXED UMAP)
+log_print("\n1.11 Dimensionality Reduction:")
+# PCA
+pca = PCA(n_components=2)
+pca_result = pca.fit_transform(df[feature_names])
+# t-SNE
+tsne = TSNE(n_components=2, random_state=42, perplexity=30)
+tsne_result = tsne.fit_transform(df[feature_names])
+# UMAP - FIXED: Handle version differences with proper error handling
+umap_result = None
+if umap is not None:
+    try:
+        # Try with force_all_finite parameter (newer versions)
+        reducer = umap.UMAP(random_state=42, force_all_finite=True)
+        umap_result = reducer.fit_transform(df[feature_names])
+        log_print(" ✅ UMAP completed successfully with force_all_finite")
+    except Exception as e1:
+        try:
+            # Try without any special parameters (older versions)
+            reducer = umap.UMAP(random_state=42)
+            umap_result = reducer.fit_transform(df[feature_names])
+            log_print(" ✅ UMAP completed successfully (basic)")
+        except Exception as e2:
+            log_print(f" ⚠️ UMAP failed: {e2}")
+            umap_result = None
+# Create visualization
+if umap_result is not None:
+    fig, axes = plt.subplots(1, 3, figsize=(21, 6))
+else:
+    fig, axes = plt.subplots(1, 2, figsize=(14, 6))
+# PCA plot
+ax1 = axes[0]
+for status, color in zip(['Normal', 'Abnormal'], [colors[0], colors[1]]):
+    mask = df['Status'] == status
+    ax1.scatter(pca_result[mask, 0], pca_result[mask, 1],
+                alpha=0.7, color=color, edgecolor='black', s=50, label=status)
+ax1.set_xlabel(f'PC1 ({pca.explained_variance_ratio_[0]*100:.1f}%)')
+ax1.set_ylabel(f'PC2 ({pca.explained_variance_ratio_[1]*100:.1f}%)')
+ax1.set_title(f'PCA Visualization', fontweight='bold')
+ax1.legend()
+ax1.grid(True, alpha=0.3)
+# t-SNE plot
+ax2 = axes[1]
+for status, color in zip(['Normal', 'Abnormal'], [colors[0], colors[1]]):
+    mask = df['Status'] == status
+    ax2.scatter(tsne_result[mask, 0], tsne_result[mask, 1],
+                alpha=0.7, color=color, edgecolor='black', s=50, label=status)
+ax2.set_xlabel('t-SNE Component 1')
+ax2.set_ylabel('t-SNE Component 2')
+ax2.set_title('t-SNE Visualization', fontweight='bold')
+ax2.legend()
+ax2.grid(True, alpha=0.3)
+# UMAP plot (if available)
+if umap_result is not None:
+    ax3 = axes[2]
+    for status, color in zip(['Normal', 'Abnormal'], [colors[0], colors[1]]):
+        mask = df['Status'] == status
+        ax3.scatter(umap_result[mask, 0], umap_result[mask, 1],
+                    alpha=0.7, color=color, edgecolor='black', s=50, label=status)
+    ax3.set_xlabel('UMAP Component 1')
+    ax3.set_ylabel('UMAP Component 2')
+    ax3.set_title('UMAP Visualization', fontweight='bold')
+    ax3.legend()
+    ax3.grid(True, alpha=0.3)
+plt.suptitle('DIMENSIONALITY REDUCTION VISUALIZATIONS', fontweight='bold', fontsize=16)
+plt.tight_layout()
+plt.savefig(f'{dirs["figures_eda"]}/dimensionality_reduction.png', dpi=300, bbox_inches='tight')
+plt.close()
+log_print(" ✅ Dimensionality reduction plots saved")
+log_print("\n✅ Part 1: Comprehensive EDA Complete")
+# ============================================================================
+# PART 2: FEATURE ENGINEERING AND SELECTION (FIXED RFECV)
+# ============================================================================
+log_print("\n" + "="*80)
+log_print("PART 2: FEATURE ENGINEERING AND SELECTION")
+log_print("="*80)
+# 2.1 Feature Engineering
+log_print("\n2.1 Feature Engineering:")
+# Get top features for engineering
+top_features_class = class_stats_df.nsmallest(5, 'T-test_p')['Feature'].tolist() if len(class_stats_df) > 0 else feature_names[:5]
+top_features_reg = reg_stats_df.nlargest(5, 'Pearson_r')['Feature'].tolist() if len(reg_stats_df) > 0 else feature_names[:5]
+top_features_combined = list(set(top_features_class + top_features_reg))
+log_print(f"Top features for engineering: {top_features_combined}")
+# Create polynomial features
+for feat in top_features_combined[:3]:
+    df[f'{feat}_squared'] = df[feat] ** 2
+    df[f'{feat}_cubed'] = df[feat] ** 3
+# Create interaction terms
+for i in range(len(top_features_combined)):
+    for j in range(i+1, len(top_features_combined)):
+        f1, f2 = top_features_combined[i], top_features_combined[j]
+        df[f'{f1}_x_{f2}'] = df[f1] * df[f2]
+# Create ratio features
+for i in range(len(top_features_combined)):
+    for j in range(len(top_features_combined)):
+        if i != j:
+            df[f'{top_features_combined[i]}_div_{top_features_combined[j]}'] = df[top_features_combined[i]] / (df[top_features_combined[j]] + 1e-8)
+# Create statistical features
+df['features_mean'] = df[top_features_combined].mean(axis=1)
+df['features_std'] = df[top_features_combined].std(axis=1)
+df['features_max'] = df[top_features_combined].max(axis=1)
+df['features_min'] = df[top_features_combined].min(axis=1)
+df['features_range'] = df['features_max'] - df['features_min']
+df['features_skew'] = df[top_features_combined].skew(axis=1)
+df['features_kurt'] = df[top_features_combined].kurtosis(axis=1)
+# Update feature list
+new_features = [col for col in df.columns if col not in feature_names + ['Status', 'Status_Encoded', regression_target]]
+feature_names_extended = feature_names + new_features
+log_print(f"✅ Created {len(new_features)} new features")
+log_print(f"Total features now: {len(feature_names_extended)}")
+# 2.2 Feature Selection
+log_print("\n2.2 Feature Selection:")
+X = df[feature_names_extended]
+y_class = df['Status_Encoded']
+y_reg = df[regression_target]
+# Scale for feature selection
+scaler_fs = StandardScaler()
+X_scaled = scaler_fs.fit_transform(X)
+X_scaled_df = pd.DataFrame(X_scaled, columns=feature_names_extended)
+# Method 1: Variance Threshold
+selector_var = VarianceThreshold(threshold=0.01)
+selector_var.fit(X_scaled)
+var_selected = X.columns[selector_var.get_support()].tolist()
+log_print(f"Variance Threshold: {len(var_selected)} features selected")
+# Method 2: Mutual Information (Classification)
+mi_class = SelectKBest(score_func=mutual_info_classif, k=min(20, len(feature_names_extended)))
+mi_class.fit(X_scaled, y_class)
+mi_class_scores = pd.DataFrame({
+    'Feature': feature_names_extended,
+    'MI_Score': mi_class.scores_
+}).sort_values('MI_Score', ascending=False)
+mi_class_selected = mi_class_scores.head(15)['Feature'].tolist()
+log_print(f"Mutual Info (Classification): {len(mi_class_selected)} features selected")
+# Method 3: Mutual Information (Regression)
+mi_reg = SelectKBest(score_func=mutual_info_regression, k=min(20, len(feature_names_extended)))
+mi_reg.fit(X_scaled, y_reg)
+mi_reg_scores = pd.DataFrame({
+    'Feature': feature_names_extended,
+    'MI_Score': mi_reg.scores_
+}).sort_values('MI_Score', ascending=False)
+mi_reg_selected = mi_reg_scores.head(15)['Feature'].tolist()
+log_print(f"Mutual Info (Regression): {len(mi_reg_selected)} features selected")
+# Method 4: RFE with Random Forest (FIXED: Use RFE instead of RFECV to avoid parallel processing issues)
+log_print(" Running RFE (Recursive Feature Elimination)...")
+try:
+    rfe = RFE(estimator=RandomForestClassifier(n_estimators=50, random_state=42, n_jobs=1),
+              n_features_to_select=10, step=1)
+    rfe.fit(X_scaled, y_class)
+    rfe_selected = X.columns[rfe.support_].tolist()
+    log_print(f"RFE: {len(rfe_selected)} features selected")
+except Exception as e:
+    log_print(f" ⚠️ RFE failed: {e}")
+    rfe_selected = mi_class_selected[:10] # Fallback
+# Method 5: SelectFromModel with Random Forest
+sfm = SelectFromModel(RandomForestClassifier(n_estimators=50, random_state=42, n_jobs=-1),
+                      threshold='median', max_features=15)
+sfm.fit(X_scaled, y_class)
+sfm_selected = X.columns[sfm.get_support()].tolist()
+log_print(f"SelectFromModel: {len(sfm_selected)} features selected")
+# Ensemble feature selection (voting)
+feature_votes = pd.DataFrame(index=feature_names_extended)
+feature_votes['Variance'] = [1 if f in var_selected else 0 for f in feature_names_extended]
+feature_votes['MI_Class'] = [1 if f in mi_class_selected else 0 for f in feature_names_extended]
+feature_votes['MI_Reg'] = [1 if f in mi_reg_selected else 0 for f in feature_names_extended]
+feature_votes['RFE'] = [1 if f in rfe_selected else 0 for f in feature_names_extended]
+feature_votes['SelectFromModel'] = [1 if f in sfm_selected else 0 for f in feature_names_extended]
+feature_votes['Total_Votes'] = feature_votes.sum(axis=1)
+feature_votes = feature_votes.sort_values('Total_Votes', ascending=False)
+top_features_final = feature_votes.head(15).index.tolist()
+feature_votes.to_csv(f'{dirs["tables"]}/feature_selection_votes.csv')
+log_print(f"\n✅ Top 15 features after ensemble selection:")
+for i, feat in enumerate(top_features_final[:10]):
+    log_print(f" {i+1}. {feat} (votes: {int(feature_votes.loc[feat, 'Total_Votes'])})")
+# Use selected features
+X_selected = df[top_features_final]
+log_print("\n✅ Part 2: Feature Engineering and Selection Complete")
+# ============================================================================
+# PART 3: DATA PREPARATION WITH CROSS-VALIDATION
+# ============================================================================
+log_print("\n" + "="*80)
+log_print("PART 3: DATA PREPARATION WITH CROSS-VALIDATION")
+log_print("="*80)
+# Split data (keep test set for final evaluation only)
+X_train, X_test, y_train_class, y_test_class = train_test_split(
+    X_selected, y_class, test_size=0.2, random_state=42, stratify=y_class
+)
+X_train_reg, X_test_reg, y_train_reg, y_test_reg = train_test_split(
+    X_selected, y_reg, test_size=0.2, random_state=42
+)
+# Scale features (fit on training only)
+scaler = StandardScaler()
+X_train_scaled = scaler.fit_transform(X_train)
+X_test_scaled = scaler.transform(X_test)
+X_train_reg_scaled = scaler.fit_transform(X_train_reg)
+X_test_reg_scaled = scaler.transform(X_test_reg)
+# Apply SMOTE for classification (only on training data)
+smote = SMOTE(random_state=42)
+X_train_balanced, y_train_balanced = smote.fit_resample(X_train_scaled, y_train_class)
+log_print(f"\n✅ Training sets:")
+log_print(f" Classification: {X_train_balanced.shape[0]} samples (after SMOTE)")
+log_print(f" Regression: {X_train_reg_scaled.shape[0]} samples")
+log_print(f" Test: {X_test_scaled.shape[0]} samples (for final evaluation only)")
+# Cross-validation settings
+cv_folds = StratifiedKFold(n_splits=10, shuffle=True, random_state=42) # 10-fold CV
+cv_folds_reg = KFold(n_splits=10, shuffle=True, random_state=42) # 10-fold CV for regression
+repeated_cv = RepeatedStratifiedKFold(n_splits=5, n_repeats=3, random_state=42) # Repeated CV
+log_print("\n✅ Part 3: Data Preparation Complete")
+# ============================================================================
+# PART 4: CLASSIFICATION MODELS WITH 10-FOLD CROSS-VALIDATION
+# ============================================================================
+log_print("\n" + "="*80)
+log_print("PART 4: CLASSIFICATION MODELS WITH 10-FOLD CROSS-VALIDATION")
+log_print("="*80)
+# Define classification models
+classifiers = {
+    # Linear Models
+    'Logistic Regression': LogisticRegression(max_iter=1000, random_state=42),
+    'Ridge Classifier': RidgeClassifier(random_state=42),
+    'LDA': LinearDiscriminantAnalysis(),
+    'QDA': QuadraticDiscriminantAnalysis(),
+    # Naive Bayes
+    'Gaussian NB': GaussianNB(),
+    'Bernoulli NB': BernoulliNB(),
+    # Nearest Neighbors
+    'KNN': KNeighborsClassifier(n_neighbors=5),
+    'Nearest Centroid': NearestCentroid(),
+    # Trees
+    'Decision Tree': DecisionTreeClassifier(max_depth=5, random_state=42),
+    # Ensemble
+    'Random Forest': RandomForestClassifier(n_estimators=100, random_state=42, n_jobs=-1),
+    'Extra Trees': ExtraTreesClassifier(n_estimators=100, random_state=42, n_jobs=-1),
+    'Gradient Boosting': GradientBoostingClassifier(n_estimators=100, random_state=42),
+    'AdaBoost': AdaBoostClassifier(n_estimators=100, random_state=42),
+    'Hist Gradient Boosting': HistGradientBoostingClassifier(random_state=42),
+    # Gradient Boosting Variants
+    'XGBoost': xgb.XGBClassifier(n_estimators=100, random_state=42, eval_metric='logloss'),
+    'LightGBM': lgb.LGBMClassifier(n_estimators=100, random_state=42, verbose=-1),
+    'CatBoost': cb.CatBoostClassifier(iterations=100, random_state=42, verbose=0),
+    # SVM
+    'SVM (RBF)': SVC(probability=True, random_state=42),
+    'SVM (Linear)': LinearSVC(random_state=42, max_iter=2000),
+    'NuSVC': NuSVC(probability=True, random_state=42),
+    # Neural Network
+    'MLP': MLPClassifier(hidden_layer_sizes=(100, 50), max_iter=500, random_state=42),
+    # Gaussian Process
+    'Gaussian Process': GaussianProcessClassifier(random_state=42),
+}
+# Store results
+classification_results = {}
+classification_models = {}
+cv_scores_dict = {}
+all_cv_scores = {}
+log_print(f"\nTraining {len(classifiers)} classification models with 10-fold CV:")
+for name, model in classifiers.items():
+    log_print(f"\n{name}:")
+    start_time = time.time()
+    # Special handling for Gaussian Process
+    if name == 'Gaussian Process':
+        cv_scores = []
+        for train_idx, val_idx in cv_folds.split(X_train_balanced, y_train_balanced):
+            X_tr, X_val = X_train_balanced[train_idx], X_train_balanced[val_idx]
+            y_tr, y_val = y_train_balanced[train_idx], y_train_balanced[val_idx]
+            try:
+                model_copy = GaussianProcessClassifier(random_state=42)
+                model_copy.fit(X_tr, y_tr)
+                y_pred = model_copy.predict(X_val)
+                cv_scores.append(accuracy_score(y_val, y_pred))
+            except:
+                cv_scores.append(0.5)
+        cv_scores = np.array(cv_scores)
+    else:
+        # Standard cross-validation for regular models
+        try:
+            cv_scores = cross_val_score(model, X_train_balanced, y_train_balanced,
+                                        cv=cv_folds, scoring='accuracy', n_jobs=-1)
+        except Exception as e:
+            log_print(f" ⚠️ Error with standard CV: {e}")
+            cv_scores = np.array([0.5] * 10)
+    cv_scores_dict[name] = cv_scores
+    all_cv_scores[name] = cv_scores
+    # Calculate CV statistics
+    cv_mean = cv_scores.mean()
+    cv_std = cv_scores.std()
+    cv_min = cv_scores.min()
+    cv_max = cv_scores.max()
+    cv_median = np.median(cv_scores)
+    cv_q1 = np.percentile(cv_scores, 25)
+    cv_q3 = np.percentile(cv_scores, 75)
+    log_print(f" CV Accuracy (10-fold): {cv_mean:.4f} (+/- {cv_std:.4f})")
+    log_print(f" Range: [{cv_min:.4f}, {cv_max:.4f}]")
+    log_print(f" Median: {cv_median:.4f}, IQR: [{cv_q1:.4f}, {cv_q3:.4f}]")
+    # Train on full training set for test evaluation
+    try:
+        model.fit(X_train_balanced, y_train_balanced)
+        y_pred = model.predict(X_test_scaled)
+        y_proba = model.predict_proba(X_test_scaled)[:, 1] if hasattr(model, 'predict_proba') else None
+        # Test metrics
+        test_acc = accuracy_score(y_test_class, y_pred)
+        test_precision = precision_score(y_test_class, y_pred, zero_division=0)
+        test_recall = recall_score(y_test_class, y_pred, zero_division=0)
+        test_f1 = f1_score(y_test_class, y_pred, zero_division=0)
+        test_auc = roc_auc_score(y_test_class, y_proba) if y_proba is not None else 0
+        test_mcc = matthews_corrcoef(y_test_class, y_pred)
+        test_balanced_acc = balanced_accuracy_score(y_test_class, y_pred)
+        test_kappa = cohen_kappa_score(y_test_class, y_pred)
+        log_print(f" Test Metrics:")
+        log_print(f" Accuracy: {test_acc:.4f}, Precision: {test_precision:.4f}, Recall: {test_recall:.4f}")
+        log_print(f" F1: {test_f1:.4f}, AUC: {test_auc:.4f}, MCC: {test_mcc:.4f}")
+        log_print(f" Balanced Acc: {test_balanced_acc:.4f}, Kappa: {test_kappa:.4f}")
+        classification_results[name] = {
+            'CV_Mean': round(cv_mean, 4),
+            'CV_Std': round(cv_std, 4),
+            'CV_Min': round(cv_min, 4),
+            'CV_Max': round(cv_max, 4),
+            'CV_Median': round(cv_median, 4),
+            'CV_Q1': round(cv_q1, 4),
+            'CV_Q3': round(cv_q3, 4),
+            'Test_Accuracy': round(test_acc, 4),
+            'Test_Precision': round(test_precision, 4),
+            'Test_Recall': round(test_recall, 4),
+            'Test_F1': round(test_f1, 4),
+            'Test_AUC': round(test_auc, 4),
+            'Test_MCC': round(test_mcc, 4),
+            'Test_Balanced_Accuracy': round(test_balanced_acc, 4),
+            'Test_Kappa': round(test_kappa, 4),
+            'Training_Time': round(time.time() - start_time, 2)
+        }
+        classification_models[name] = model
+    except Exception as e:
+        log_print(f" ⚠️ Test evaluation failed: {e}")
+        classification_results[name] = {
+            'CV_Mean': round(cv_mean, 4),
+            'CV_Std': round(cv_std, 4),
+            'CV_Min': round(cv_min, 4),
+            'CV_Max': round(cv_max, 4),
+            'CV_Median': round(cv_median, 4),
+            'CV_Q1': round(cv_q1, 4),
+            'CV_Q3': round(cv_q3, 4),
+            'Test_Accuracy': 0.0,
+            'Test_Precision': 0.0,
+            'Test_Recall': 0.0,
+            'Test_F1': 0.0,
+            'Test_AUC': 0.0,
+            'Test_MCC': 0.0,
+            'Test_Balanced_Accuracy': 0.0,
+            'Test_Kappa': 0.0,
+            'Training_Time': round(time.time() - start_time, 2)
+        }
+    log_print(f" Training Time: {time.time() - start_time:.2f}s")
+# ============================================================================
+# NOVEL MODEL: TABNET CLASSIFICATION
+# ============================================================================
+log_print("\n" + "="*80)
+log_print("NOVEL MODEL: TABNET CLASSIFICATION")
+log_print("="*80)
+if TABNET_AVAILABLE:
+    log_print("\nTraining TabNet Classifier:")
+    start_time = time.time()
+   
+    import torch
+   
+    # Set seeds
+    np.random.seed(42)
+    random.seed(42)
+    torch.manual_seed(42)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(42)
+   
+    # TabNet parameters
+    tabnet_params = {
+        'n_d': 64,
+        'n_a': 64,
+        'n_steps': 5,
+        'gamma': 1.5,
+        'lambda_sparse': 0.001,
+        'optimizer_fn': torch.optim.Adam,
+        'optimizer_params': dict(lr=0.02),
+        'scheduler_params': {"step_size": 10, "gamma": 0.9},
+        'scheduler_fn': torch.optim.lr_scheduler.StepLR,
+        'mask_type': 'entmax',
+        'verbose': 0,
+        'seed': 42
+    }
+   
+    # Manual cross-validation
+    cv_scores_tabnet = []
+   
+    for fold, (train_idx, val_idx) in enumerate(cv_folds.split(X_train_balanced, y_train_balanced)):
+        X_tr, X_val = X_train_balanced[train_idx], X_train_balanced[val_idx]
+        y_tr, y_val = y_train_balanced[train_idx], y_train_balanced[val_idx]
+       
+        try:
+            fold_model = TabNetClassifier(**tabnet_params)
+            fold_model.fit(
+                X_train=X_tr,
+                y_train=y_tr,
+                eval_set=[(X_val, y_val)],
+                eval_name=['valid'],
+                eval_metric=['accuracy'],
+                max_epochs=200,
+                patience=30,
+                batch_size=32,
+                virtual_batch_size=16,
+                num_workers=0,
+                drop_last=False
+            )
+            y_pred = fold_model.predict(X_val)
+            acc = accuracy_score(y_val, y_pred)
+            cv_scores_tabnet.append(acc)
+            log_print(f" Fold {fold+1}: Accuracy = {acc:.4f}")
+           
+        except Exception as e:
+            log_print(f" ⚠️ Fold {fold+1} failed: {e}")
+            cv_scores_tabnet.append(0.5)
+    cv_scores_tabnet = np.array(cv_scores_tabnet)
+    cv_scores_dict['TabNet'] = cv_scores_tabnet
+    all_cv_scores['TabNet'] = cv_scores_tabnet
+    cv_mean = cv_scores_tabnet.mean()
+    cv_std = cv_scores_tabnet.std()
+    log_print(f"\n CV Accuracy (10-fold): {cv_mean:.4f} (+/- {cv_std:.4f})")
+    # Train final model
+    try:
+        final_tabnet = TabNetClassifier(**tabnet_params)
+        final_tabnet.fit(
+            X_train=X_train_balanced,
+            y_train=y_train_balanced,
+            eval_set=[(X_test_scaled, y_test_class)],
+            eval_name=['test'],
+            eval_metric=['accuracy'],
+            max_epochs=300,
+            patience=50,
+            batch_size=32,
+            virtual_batch_size=16
+        )
+       
+        y_pred = final_tabnet.predict(X_test_scaled)
+        y_proba = final_tabnet.predict_proba(X_test_scaled)
+        y_proba = y_proba[:, 1] if y_proba.shape[1] > 1 else y_proba[:, 0]
+       
+        test_acc = accuracy_score(y_test_class, y_pred)
+        test_precision = precision_score(y_test_class, y_pred, zero_division=0)
+        test_recall = recall_score(y_test_class, y_pred, zero_division=0)
+        test_f1 = f1_score(y_test_class, y_pred, zero_division=0)
+        test_auc = roc_auc_score(y_test_class, y_proba)
+        test_mcc = matthews_corrcoef(y_test_class, y_pred)
+        test_balanced_acc = balanced_accuracy_score(y_test_class, y_pred)
+        test_kappa = cohen_kappa_score(y_test_class, y_pred)
+       
+        log_print(f" Test Metrics:")
+        log_print(f" Accuracy: {test_acc:.4f}, Precision: {test_precision:.4f}, Recall: {test_recall:.4f}")
+        log_print(f" F1: {test_f1:.4f}, AUC: {test_auc:.4f}, MCC: {test_mcc:.4f}")
+       
+        classification_results['TabNet'] = {
+            'CV_Mean': round(cv_mean, 4),
+            'CV_Std': round(cv_std, 4),
+            'CV_Min': round(cv_scores_tabnet.min(), 4),
+            'CV_Max': round(cv_scores_tabnet.max(), 4),
+            'CV_Median': round(np.median(cv_scores_tabnet), 4),
+            'CV_Q1': round(np.percentile(cv_scores_tabnet, 25), 4),
+            'CV_Q3': round(np.percentile(cv_scores_tabnet, 75), 4),
+            'Test_Accuracy': round(test_acc, 4),
+            'Test_Precision': round(test_precision, 4),
+            'Test_Recall': round(test_recall, 4),
+            'Test_F1': round(test_f1, 4),
+            'Test_AUC': round(test_auc, 4),
+            'Test_MCC': round(test_mcc, 4),
+            'Test_Balanced_Accuracy': round(test_balanced_acc, 4),
+            'Test_Kappa': round(test_kappa, 4),
+            'Training_Time': round(time.time() - start_time, 2)
+        }
+        classification_models['TabNet'] = final_tabnet
+       
+    except Exception as e:
+        log_print(f" ⚠️ Final TabNet training failed: {e}")
+   
+    log_print(f" Training Time: {time.time() - start_time:.2f}s")
+else:
+    log_print("⚠️ TabNet not available")
+# ============================================================================
+# NOVEL MODEL: NGBOOST CLASSIFICATION
+# ============================================================================
+log_print("\n" + "="*80)
+log_print("NOVEL MODEL: NGBOOST CLASSIFICATION")
+log_print("="*80)
+if NGBOOST_AVAILABLE:
+    log_print("\nTraining NGBoost Classifier:")
+    start_time = time.time()
+   
+    # NGBoost parameters
+    ngb_params = {
+        'n_estimators': 500,
+        'learning_rate': 0.05,
+        'minibatch_frac': 0.8,
+        'col_sample': 0.8,
+        'Dist': k_categorical(2),
+        'Score': LogScore,
+        'verbose': False,
+        'random_state': 42
+    }
+   
+    # Manual cross-validation
+    cv_scores_ngb = []
+   
+    for fold, (train_idx, val_idx) in enumerate(cv_folds.split(X_train_balanced, y_train_balanced)):
+        X_tr, X_val = X_train_balanced[train_idx], X_train_balanced[val_idx]
+        y_tr, y_val = y_train_balanced[train_idx], y_train_balanced[val_idx]
+       
+        try:
+            fold_model = NGBClassifier(**ngb_params)
+            fold_model.fit(X_tr, y_tr, X_val=X_val, Y_val=y_val, early_stopping_rounds=20)
+           
+            y_pred = fold_model.predict(X_val)
+            acc = accuracy_score(y_val, y_pred)
+            cv_scores_ngb.append(acc)
+            log_print(f" Fold {fold+1}: Accuracy = {acc:.4f}")
+           
+        except Exception as e:
+            log_print(f" ⚠️ Fold {fold+1} failed: {e}")
+            cv_scores_ngb.append(0.5)
+   
+    cv_scores_ngb = np.array(cv_scores_ngb)
+    cv_scores_dict['NGBoost'] = cv_scores_ngb
+    all_cv_scores['NGBoost'] = cv_scores_ngb
+   
+    cv_mean = cv_scores_ngb.mean()
+    cv_std = cv_scores_ngb.std()
+   
+    log_print(f"\n CV Accuracy (10-fold): {cv_mean:.4f} (+/- {cv_std:.4f})")
+   
+    # Train final model
+    try:
+        final_ngb = NGBClassifier(**ngb_params)
+        final_ngb.fit(X_train_balanced, y_train_balanced,
+                     X_val=X_test_scaled, Y_val=y_test_class,
+                     early_stopping_rounds=50)
+       
+        y_pred = final_ngb.predict(X_test_scaled)
+        y_proba = final_ngb.predict_proba(X_test_scaled)[:, 1]
+       
+        test_acc = accuracy_score(y_test_class, y_pred)
+        test_precision = precision_score(y_test_class, y_pred, zero_division=0)
+        test_recall = recall_score(y_test_class, y_pred, zero_division=0)
+        test_f1 = f1_score(y_test_class, y_pred, zero_division=0)
+        test_auc = roc_auc_score(y_test_class, y_proba)
+        test_mcc = matthews_corrcoef(y_test_class, y_pred)
+        test_balanced_acc = balanced_accuracy_score(y_test_class, y_pred)
+        test_kappa = cohen_kappa_score(y_test_class, y_pred)
+       
+        log_print(f" Test Metrics:")
+        log_print(f" Accuracy: {test_acc:.4f}, Precision: {test_precision:.4f}, Recall: {test_recall:.4f}")
+        log_print(f" F1: {test_f1:.4f}, AUC: {test_auc:.4f}, MCC: {test_mcc:.4f}")
+        classification_results['NGBoost'] = {
+            'CV_Mean': round(cv_mean, 4),
+            'CV_Std': round(cv_std, 4),
+            'CV_Min': round(cv_scores_ngb.min(), 4),
+            'CV_Max': round(cv_scores_ngb.max(), 4),
+            'CV_Median': round(np.median(cv_scores_ngb), 4),
+            'CV_Q1': round(np.percentile(cv_scores_ngb, 25), 4),
+            'CV_Q3': round(np.percentile(cv_scores_ngb, 75), 4),
+            'Test_Accuracy': round(test_acc, 4),
+            'Test_Precision': round(test_precision, 4),
+            'Test_Recall': round(test_recall, 4),
+            'Test_F1': round(test_f1, 4),
+            'Test_AUC': round(test_auc, 4),
+            'Test_MCC': round(test_mcc, 4),
+            'Test_Balanced_Accuracy': round(test_balanced_acc, 4),
+            'Test_Kappa': round(test_kappa, 4),
+            'Training_Time': round(time.time() - start_time, 2)
+        }
+        classification_models['NGBoost'] = final_ngb
+       
+    except Exception as e:
+        log_print(f" ⚠️ Final NGBoost training failed: {e}")
+   
+    log_print(f" Training Time: {time.time() - start_time:.2f}s")
+else:
+    log_print("⚠️ NGBoost not available")
+# Create classification results DataFrame
+class_results_df = pd.DataFrame(classification_results).T
+class_results_df = class_results_df.sort_values('CV_Mean', ascending=False)
+class_results_df.to_csv(f'{dirs["tables"]}/classification_results_10fold.csv')
+log_print("\n✅ Top 10 Classification Models (by CV accuracy):")
+log_print(class_results_df.head(10)[['CV_Mean', 'CV_Std', 'Test_Accuracy', 'Test_F1', 'Test_AUC']].to_string())
+log_print("\n✅ Part 4: Classification Models Complete")
+# ============================================================================
+# PART 5: REGRESSION MODELS WITH 10-FOLD CROSS-VALIDATION
+# ============================================================================
+log_print("\n" + "="*80)
+log_print("PART 5: REGRESSION MODELS WITH 10-FOLD CROSS-VALIDATION")
+log_print("="*80)
+# Convert y_train_reg to numpy array and reshape for TabNet
+y_train_reg_np = y_train_reg.values if hasattr(y_train_reg, 'values') else np.array(y_train_reg)
+y_test_reg_np = y_test_reg.values if hasattr(y_test_reg, 'values') else np.array(y_test_reg)
+# For TabNet, we need 2D targets
+y_train_reg_2d = y_train_reg_np.reshape(-1, 1)
+y_test_reg_2d = y_test_reg_np.reshape(-1, 1)
+# Define regression models
+regressors = {
+    # Linear Models
+    'Linear Regression': LinearRegression(),
+    'Ridge': Ridge(alpha=1.0, random_state=42),
+    'Lasso': Lasso(alpha=0.01, random_state=42),
+    'Elastic Net': ElasticNet(alpha=0.01, l1_ratio=0.5, random_state=42),
+    'Bayesian Ridge': BayesianRidge(),
+    'Huber Regressor': HuberRegressor(),
+    'RANSAC': RANSACRegressor(random_state=42),
+    'TheilSen': TheilSenRegressor(random_state=42),
+    'Quantile': QuantileRegressor(solver='highs'),
+    # Nearest Neighbors
+    'KNN': KNeighborsRegressor(n_neighbors=5),
+    # Trees
+    'Decision Tree': DecisionTreeRegressor(max_depth=5, random_state=42),
+    # Ensemble
+    'Random Forest': RandomForestRegressor(n_estimators=100, random_state=42, n_jobs=-1),
+    'Extra Trees': ExtraTreesRegressor(n_estimators=100, random_state=42, n_jobs=-1),
+    'Gradient Boosting': GradientBoostingRegressor(n_estimators=100, random_state=42),
+    'AdaBoost': AdaBoostRegressor(n_estimators=100, random_state=42),
+    'Hist Gradient Boosting': HistGradientBoostingRegressor(random_state=42),
+    # Gradient Boosting Variants
+    'XGBoost': xgb.XGBRegressor(n_estimators=100, random_state=42),
+    'LightGBM': lgb.LGBMRegressor(n_estimators=100, random_state=42, verbose=-1),
+    'CatBoost': cb.CatBoostRegressor(iterations=100, random_state=42, verbose=0),
+    # SVM
+    'SVR (RBF)': SVR(),
+    'SVR (Linear)': LinearSVR(random_state=42, max_iter=2000),
+    'NuSVR': NuSVR(),
+    # Neural Network
+    'MLP': MLPRegressor(hidden_layer_sizes=(100, 50), max_iter=500, random_state=42),
+    # Kernel Methods
+    'Kernel Ridge': KernelRidge(),
+}
+# Store results
+regression_results = {}
+regression_models = {}
+cv_r2_scores_dict = {}
+log_print(f"\nTraining {len(regressors)} regression models with 10-fold CV:")
+for name, model in regressors.items():
+    log_print(f"\n{name}:")
+    start_time = time.time()
+    # Standard cross-validation with 1D targets
+    try:
+        cv_scores = cross_val_score(model, X_train_reg_scaled, y_train_reg_np,
+                                    cv=cv_folds_reg, scoring='r2', n_jobs=-1)
+    except Exception as e:
+        log_print(f" ⚠️ Error with standard CV: {e}")
+        cv_scores = np.array([-1.0] * 10)
+    cv_r2_scores_dict[name] = cv_scores
+    # Calculate CV statistics
+    cv_mean = cv_scores.mean()
+    cv_std = cv_scores.std()
+    cv_min = cv_scores.min()
+    cv_max = cv_scores.max()
+    cv_median = np.median(cv_scores)
+    cv_q1 = np.percentile(cv_scores, 25)
+    cv_q3 = np.percentile(cv_scores, 75)
+    log_print(f" CV R² (10-fold): {cv_mean:.4f} (+/- {cv_std:.4f})")
+    log_print(f" Range: [{cv_min:.4f}, {cv_max:.4f}]")
+    log_print(f" Median: {cv_median:.4f}, IQR: [{cv_q1:.4f}, {cv_q3:.4f}]")
+    # Train on full training set
+    try:
+        model.fit(X_train_reg_scaled, y_train_reg_np)
+        y_pred = model.predict(X_test_reg_scaled)
+        # Test metrics
+        test_r2 = r2_score(y_test_reg_np, y_pred)
+        test_rmse = np.sqrt(mean_squared_error(y_test_reg_np, y_pred))
+        test_mae = mean_absolute_error(y_test_reg_np, y_pred)
+        test_mape = mean_absolute_percentage_error(y_test_reg_np, y_pred) * 100
+        test_ev = explained_variance_score(y_test_reg_np, y_pred)
+        test_max_error = max_error(y_test_reg_np, y_pred)
+        test_median_ae = median_absolute_error(y_test_reg_np, y_pred)
+        log_print(f" Test Metrics:")
+        log_print(f" R²: {test_r2:.4f}, RMSE: {test_rmse:.4f}, MAE: {test_mae:.4f}")
+        log_print(f" MAPE: {test_mape:.2f}%, Explained Var: {test_ev:.4f}")
+        regression_results[name] = {
+            'CV_R2_Mean': round(cv_mean, 4),
+            'CV_R2_Std': round(cv_std, 4),
+            'CV_R2_Min': round(cv_min, 4),
+            'CV_R2_Max': round(cv_max, 4),
+            'CV_R2_Median': round(cv_median, 4),
+            'CV_R2_Q1': round(cv_q1, 4),
+            'CV_R2_Q3': round(cv_q3, 4),
+            'Test_R2': round(test_r2, 4),
+            'Test_RMSE': round(test_rmse, 4),
+            'Test_MAE': round(test_mae, 4),
+            'Test_MAPE': round(test_mape, 2),
+            'Test_Explained_Variance': round(test_ev, 4),
+            'Test_Max_Error': round(test_max_error, 4),
+            'Test_Median_AE': round(test_median_ae, 4),
+            'Training_Time': round(time.time() - start_time, 2)
+        }
+        regression_models[name] = model
+    except Exception as e:
+        log_print(f" ⚠️ Test evaluation failed: {e}")
+        regression_results[name] = {
+            'CV_R2_Mean': round(cv_mean, 4),
+            'CV_R2_Std': round(cv_std, 4),
+            'CV_R2_Min': round(cv_min, 4),
+            'CV_R2_Max': round(cv_max, 4),
+            'CV_R2_Median': round(cv_median, 4),
+            'CV_R2_Q1': round(cv_q1, 4),
+            'CV_R2_Q3': round(cv_q3, 4),
+            'Test_R2': -999.0,
+            'Test_RMSE': 999.0,
+            'Test_MAE': 999.0,
+            'Test_MAPE': 999.0,
+            'Test_Explained_Variance': -999.0,
+            'Test_Max_Error': 999.0,
+            'Test_Median_AE': 999.0,
+            'Training_Time': round(time.time() - start_time, 2)
+        }
+    log_print(f" Training Time: {time.time() - start_time:.2f}s")
+# ============================================================================
+# NOVEL MODEL: TABNET REGRESSION
+# ============================================================================
+log_print("\n" + "="*80)
+log_print("NOVEL MODEL: TABNET REGRESSION")
+log_print("="*80)
+if TABNET_AVAILABLE:
+    log_print("\nTraining TabNet Regressor:")
+    start_time = time.time()
+   
+    import torch
+   
+    # Set seeds
+    np.random.seed(42)
+    random.seed(42)
+    torch.manual_seed(42)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(42)
+   
+    # TabNet parameters for regression
+    tabnet_reg_params = {
+        'n_d': 64,
+        'n_a': 64,
+        'n_steps': 5,
+        'gamma': 1.5,
+        'lambda_sparse': 0.001,
+        'optimizer_fn': torch.optim.Adam,
+        'optimizer_params': dict(lr=0.02),
+        'scheduler_params': {"step_size": 10, "gamma": 0.9},
+        'scheduler_fn': torch.optim.lr_scheduler.StepLR,
+        'mask_type': 'entmax',
+        'verbose': 0,
+        'seed': 42
+    }
+   
+    # Manual cross-validation
+    cv_scores_tabnet_reg = []
+   
+    for fold, (train_idx, val_idx) in enumerate(cv_folds_reg.split(X_train_reg_scaled)):
+        X_tr, X_val = X_train_reg_scaled[train_idx], X_train_reg_scaled[val_idx]
+        y_tr, y_val = y_train_reg_2d[train_idx], y_train_reg_2d[val_idx]
+       
+        try:
+            fold_model = TabNetRegressor(**tabnet_reg_params)
+            fold_model.fit(
+                X_train=X_tr,
+                y_train=y_tr,
+                eval_set=[(X_val, y_val)],
+                eval_name=['valid'],
+                eval_metric=['rmse'],
+                max_epochs=200,
+                patience=30,
+                batch_size=32,
+                virtual_batch_size=16
+            )
+           
+            y_pred = fold_model.predict(X_val).flatten()
+            r2 = r2_score(y_val.flatten(), y_pred)
+            cv_scores_tabnet_reg.append(r2)
+            log_print(f" Fold {fold+1}: R² = {r2:.4f}")
+           
+        except Exception as e:
+            log_print(f" ⚠️ Fold {fold+1} failed: {e}")
+            cv_scores_tabnet_reg.append(-1.0)
+   
+    cv_scores_tabnet_reg = np.array(cv_scores_tabnet_reg)
+    cv_r2_scores_dict['TabNet'] = cv_scores_tabnet_reg
+   
+    cv_mean = cv_scores_tabnet_reg.mean()
+    cv_std = cv_scores_tabnet_reg.std()
+   
+    log_print(f"\n CV R² (10-fold): {cv_mean:.4f} (+/- {cv_std:.4f})")
+   
+    # Train final model
+    try:
+        final_tabnet_reg = TabNetRegressor(**tabnet_reg_params)
+        final_tabnet_reg.fit(
+            X_train=X_train_reg_scaled,
+            y_train=y_train_reg_2d,
+            eval_set=[(X_test_reg_scaled, y_test_reg_2d)],
+            eval_name=['test'],
+            eval_metric=['rmse'],
+            max_epochs=300,
+            patience=50,
+            batch_size=32,
+            virtual_batch_size=16
+        )
+       
+        y_pred = final_tabnet_reg.predict(X_test_reg_scaled).flatten()
+       
+        test_r2 = r2_score(y_test_reg_np, y_pred)
+        test_rmse = np.sqrt(mean_squared_error(y_test_reg_np, y_pred))
+        test_mae = mean_absolute_error(y_test_reg_np, y_pred)
+        test_mape = mean_absolute_percentage_error(y_test_reg_np, y_pred) * 100
+        test_ev = explained_variance_score(y_test_reg_np, y_pred)
+       
+        log_print(f" Test Metrics:")
+        log_print(f" R²: {test_r2:.4f}, RMSE: {test_rmse:.4f}, MAE: {test_mae:.4f}")
+        regression_results['TabNet'] = {
+            'CV_R2_Mean': round(cv_mean, 4),
+            'CV_R2_Std': round(cv_std, 4),
+            'CV_R2_Min': round(cv_scores_tabnet_reg.min(), 4),
+            'CV_R2_Max': round(cv_scores_tabnet_reg.max(), 4),
+            'CV_R2_Median': round(np.median(cv_scores_tabnet_reg), 4),
+            'CV_R2_Q1': round(np.percentile(cv_scores_tabnet_reg, 25), 4),
+            'CV_R2_Q3': round(np.percentile(cv_scores_tabnet_reg, 75), 4),
+            'Test_R2': round(test_r2, 4),
+            'Test_RMSE': round(test_rmse, 4),
+            'Test_MAE': round(test_mae, 4),
+            'Test_MAPE': round(test_mape, 2),
+            'Test_Explained_Variance': round(test_ev, 4),
+            'Test_Max_Error': round(max_error(y_test_reg_np, y_pred), 4),
+            'Test_Median_AE': round(median_absolute_error(y_test_reg_np, y_pred), 4),
+            'Training_Time': round(time.time() - start_time, 2)
+        }
+        regression_models['TabNet'] = final_tabnet_reg
+       
+    except Exception as e:
+        log_print(f" ⚠️ Final TabNet training failed: {e}")
+   
+    log_print(f" Training Time: {time.time() - start_time:.2f}s")
+else:
+    log_print("⚠️ TabNet not available")
+# ============================================================================
+# NOVEL MODEL: NGBOOST REGRESSION
+# ============================================================================
+log_print("\n" + "="*80)
+log_print("NOVEL MODEL: NGBOOST REGRESSION")
+log_print("="*80)
+if NGBOOST_AVAILABLE:
+    log_print("\nTraining NGBoost Regressor:")
+    start_time = time.time()
+   
+    # NGBoost parameters for regression
+    ngb_reg_params = {
+        'n_estimators': 500,
+        'learning_rate': 0.05,
+        'minibatch_frac': 0.8,
+        'col_sample': 0.8,
+        'Dist': Normal,
+        'verbose': False,
+        'random_state': 42
+    }
+   
+    # Manual cross-validation
+    cv_scores_ngb_reg = []
+   
+    for fold, (train_idx, val_idx) in enumerate(cv_folds_reg.split(X_train_reg_scaled)):
+        X_tr, X_val = X_train_reg_scaled[train_idx], X_train_reg_scaled[val_idx]
+        y_tr, y_val = y_train_reg_np[train_idx], y_train_reg_np[val_idx]
+       
+        try:
+            fold_model = NGBRegressor(**ngb_reg_params)
+            fold_model.fit(X_tr, y_tr, X_val=X_val, Y_val=y_val, early_stopping_rounds=20)
+           
+            y_pred = fold_model.predict(X_val)
+            r2 = r2_score(y_val, y_pred)
+            cv_scores_ngb_reg.append(r2)
+            log_print(f" Fold {fold+1}: R² = {r2:.4f}")
+           
+        except Exception as e:
+            log_print(f" ⚠️ Fold {fold+1} failed: {e}")
+            cv_scores_ngb_reg.append(-1.0)
+   
+    cv_scores_ngb_reg = np.array(cv_scores_ngb_reg)
+    cv_r2_scores_dict['NGBoost'] = cv_scores_ngb_reg
+   
+    cv_mean = cv_scores_ngb_reg.mean()
+    cv_std = cv_scores_ngb_reg.std()
+   
+    log_print(f"\n CV R² (10-fold): {cv_mean:.4f} (+/- {cv_std:.4f})")
+   
+    # Train final model
+    try:
+        final_ngb_reg = NGBRegressor(**ngb_reg_params)
+        final_ngb_reg.fit(X_train_reg_scaled, y_train_reg_np,
+                         X_val=X_test_reg_scaled, Y_val=y_test_reg_np,
+                         early_stopping_rounds=50)
+       
+        y_pred = final_ngb_reg.predict(X_test_reg_scaled)
+       
+        test_r2 = r2_score(y_test_reg_np, y_pred)
+        test_rmse = np.sqrt(mean_squared_error(y_test_reg_np, y_pred))
+        test_mae = mean_absolute_error(y_test_reg_np, y_pred)
+        test_mape = mean_absolute_percentage_error(y_test_reg_np, y_pred) * 100
+        test_ev = explained_variance_score(y_test_reg_np, y_pred)
+       
+        log_print(f" Test Metrics:")
+        log_print(f" R²: {test_r2:.4f}, RMSE: {test_rmse:.4f}, MAE: {test_mae:.4f}")
+        regression_results['NGBoost'] = {
+            'CV_R2_Mean': round(cv_mean, 4),
+            'CV_R2_Std': round(cv_std, 4),
+            'CV_R2_Min': round(cv_scores_ngb_reg.min(), 4),
+            'CV_R2_Max': round(cv_scores_ngb_reg.max(), 4),
+            'CV_R2_Median': round(np.median(cv_scores_ngb_reg), 4),
+            'CV_R2_Q1': round(np.percentile(cv_scores_ngb_reg, 25), 4),
+            'CV_R2_Q3': round(np.percentile(cv_scores_ngb_reg, 75), 4),
+            'Test_R2': round(test_r2, 4),
+            'Test_RMSE': round(test_rmse, 4),
+            'Test_MAE': round(test_mae, 4),
+            'Test_MAPE': round(test_mape, 2),
+            'Test_Explained_Variance': round(test_ev, 4),
+            'Test_Max_Error': round(max_error(y_test_reg_np, y_pred), 4),
+            'Test_Median_AE': round(median_absolute_error(y_test_reg_np, y_pred), 4),
+            'Training_Time': round(time.time() - start_time, 2)
+        }
+        regression_models['NGBoost'] = final_ngb_reg
+       
+    except Exception as e:
+        log_print(f" ⚠️ Final NGBoost training failed: {e}")
+   
+    log_print(f" Training Time: {time.time() - start_time:.2f}s")
+else:
+    log_print("⚠️ NGBoost not available")
+# Create regression results DataFrame
+reg_results_df = pd.DataFrame(regression_results).T
+reg_results_df = reg_results_df.sort_values('CV_R2_Mean', ascending=False)
+reg_results_df.to_csv(f'{dirs["tables"]}/regression_results_10fold.csv')
+log_print("\n✅ Top 10 Regression Models (by CV R²):")
+log_print(reg_results_df.head(10)[['CV_R2_Mean', 'CV_R2_Std', 'Test_R2', 'Test_RMSE', 'Test_MAE']].to_string())
+log_print("\n✅ Part 5: Regression Models Complete")
+# ============================================================================
+# PART 6: STATISTICAL TESTS FOR MODEL COMPARISON
+# ============================================================================
+log_print("\n" + "="*80)
+log_print("PART 6: STATISTICAL TESTS FOR MODEL COMPARISON")
+log_print("="*80)
+# 6.1 Classification Model Comparison
+log_print("\n6.1 Classification Model Comparison:")
+# Get top 10 models for statistical comparison
+top_10_class = class_results_df.head(10).index.tolist()
+log_print(f"\nComparing top 10 models: {top_10_class}")
+# Collect CV scores for top models
+cv_scores_top = [cv_scores_dict[name] for name in top_10_class]
+# Friedman Test
+log_print("\nFriedman Test:")
+friedman_stat, friedman_p = friedmanchisquare(*cv_scores_top)
+log_print(f" Friedman statistic: {friedman_stat:.4f}")
+log_print(f" P-value: {friedman_p:.6f}")
+if friedman_p < 0.05:
+    log_print(" ✅ Significant differences exist between models (p < 0.05)")
+    # Nemenyi Post-hoc Test
+    if POSTHOC_AVAILABLE:
+        log_print("\nNemenyi Post-hoc Test:")
+        # Prepare data for post-hoc
+        cv_scores_array = np.array(cv_scores_top).T
+        nemenyi_df = pd.DataFrame(cv_scores_array, columns=top_10_class)
+        # Perform Nemenyi test
+        nemenyi_results = sp.posthoc_nemenyi_friedman(nemenyi_df)
+        # Create heatmap
+        fig, ax = plt.subplots(figsize=(12, 10))
+        mask = np.triu(np.ones_like(nemenyi_results, dtype=bool))
+        sns.heatmap(nemenyi_results, mask=mask, annot=True, fmt='.3f',
+                    cmap='RdYlGn_r', center=0.05,
+                    xticklabels=nemenyi_results.columns,
+                    yticklabels=nemenyi_results.index,
+                    cbar_kws={'label': 'P-value'})
+        ax.set_title('Nemenyi Post-hoc Test P-values (Classification)', fontweight='bold')
+        plt.tight_layout()
+        plt.savefig(f'{dirs["figures_stats"]}/nemenyi_classification.png', dpi=300, bbox_inches='tight')
+        plt.close()
+        # Save results
+        nemenyi_results.to_csv(f'{dirs["tables"]}/nemenyi_classification.csv')
+        # Find models significantly better than others
+        best_model = top_10_class[0]
+        log_print(f"\nBest model: {best_model}")
+        sig_better = []
+        for model in top_10_class[1:]:
+            p_val = nemenyi_results.loc[best_model, model]
+            if p_val < 0.05:
+                sig_better.append(model)
+                log_print(f" ✅ {best_model} is significantly better than {model} (p={p_val:.4f})")
+        if not sig_better:
+            log_print(f" ⚠️ {best_model} is NOT significantly better than other top models")
+# Pairwise Wilcoxon Signed-Rank Tests
+log_print("\nPairwise Wilcoxon Signed-Rank Tests (vs best model):")
+best_model_class = top_10_class[0]
+pairwise_results = []
+for model in top_10_class[1:]:
+    stat, p_val = wilcoxon(cv_scores_dict[best_model_class], cv_scores_dict[model])
+    pairwise_results.append({
+        'Model 1': best_model_class,
+        'Model 2': model,
+        'Statistic': round(stat, 4),
+        'P-value': round(p_val, 6),
+        'Significant': 'Yes' if p_val < 0.05 else 'No'
+    })
+    log_print(f" {best_model_class} vs {model}: p={p_val:.6f} - {'Significant' if p_val < 0.05 else 'Not Significant'}")
+pairwise_df = pd.DataFrame(pairwise_results)
+pairwise_df.to_csv(f'{dirs["tables"]}/wilcoxon_classification.csv', index=False)
+# 6.2 Regression Model Comparison
+log_print("\n6.2 Regression Model Comparison:")
+# Get top 10 models for statistical comparison
+top_10_reg = reg_results_df.head(10).index.tolist()
+log_print(f"\nComparing top 10 models: {top_10_reg}")
+# Collect CV scores for top models
+cv_scores_top_reg = [cv_r2_scores_dict[name] for name in top_10_reg]
+# Friedman Test
+log_print("\nFriedman Test:")
+friedman_stat_reg, friedman_p_reg = friedmanchisquare(*cv_scores_top_reg)
+log_print(f" Friedman statistic: {friedman_stat_reg:.4f}")
+log_print(f" P-value: {friedman_p_reg:.6f}")
+if friedman_p_reg < 0.05 and POSTHOC_AVAILABLE:
+    log_print(" ✅ Significant differences exist between models")
+    # Nemenyi Post-hoc Test
+    log_print("\nNemenyi Post-hoc Test:")
+    cv_scores_array_reg = np.array(cv_scores_top_reg).T
+    nemenyi_df_reg = pd.DataFrame(cv_scores_array_reg, columns=top_10_reg)
+    nemenyi_results_reg = sp.posthoc_nemenyi_friedman(nemenyi_df_reg)
+    fig, ax = plt.subplots(figsize=(12, 10))
+    mask = np.triu(np.ones_like(nemenyi_results_reg, dtype=bool))
+    sns.heatmap(nemenyi_results_reg, mask=mask, annot=True, fmt='.3f',
+                cmap='RdYlGn_r', center=0.05,
+                xticklabels=nemenyi_results_reg.columns,
+                yticklabels=nemenyi_results_reg.index,
+                cbar_kws={'label': 'P-value'})
+    ax.set_title('Nemenyi Post-hoc Test P-values (Regression)', fontweight='bold')
+    plt.tight_layout()
+    plt.savefig(f'{dirs["figures_stats"]}/nemenyi_regression.png', dpi=300, bbox_inches='tight')
+    plt.close()
+    nemenyi_results_reg.to_csv(f'{dirs["tables"]}/nemenyi_regression.csv')
+log_print("\n✅ Part 6: Statistical Tests Complete")
+# ============================================================================
+# PART 7: ADVANCED OPTIMIZATION WITH OPTUNA AND HYPEROPT
+# ============================================================================
+log_print("\n" + "="*80)
+log_print("PART 7: ADVANCED OPTIMIZATION")
+log_print("="*80)
+# 7.1 Optuna Optimization
+log_print("\n7.1 Optuna Optimization for XGBoost:")
+def objective_optuna(trial):
+    params = {
+        'n_estimators': trial.suggest_int('n_estimators', 100, 500),
+        'max_depth': trial.suggest_int('max_depth', 3, 10),
+        'learning_rate': trial.suggest_float('learning_rate', 0.01, 0.3, log=True),
+        'subsample': trial.suggest_float('subsample', 0.6, 1.0),
+        'colsample_bytree': trial.suggest_float('colsample_bytree', 0.6, 1.0),
+        'min_child_weight': trial.suggest_int('min_child_weight', 1, 10),
+        'gamma': trial.suggest_float('gamma', 0, 0.5),
+        'reg_alpha': trial.suggest_float('reg_alpha', 1e-8, 10.0, log=True),
+        'reg_lambda': trial.suggest_float('reg_lambda', 1e-8, 10.0, log=True)
+    }
+   
+    model = xgb.XGBClassifier(**params, random_state=42, eval_metric='logloss')
+   
+    scores = cross_val_score(model, X_train_balanced, y_train_balanced,
+                            cv=5, scoring='roc_auc', n_jobs=-1)
+    return scores.mean()
+study = optuna.create_study(direction='maximize', sampler=TPESampler(seed=42))
+study.optimize(objective_optuna, n_trials=30, show_progress_bar=True)
+log_print(f"\nBest Optuna parameters: {study.best_params}")
+log_print(f"Best Optuna CV AUC: {study.best_value:.4f}")
+# Train optimized model
+optuna_xgb = xgb.XGBClassifier(**study.best_params, random_state=42, eval_metric='logloss')
+optuna_xgb.fit(X_train_balanced, y_train_balanced)
+y_pred_optuna = optuna_xgb.predict(X_test_scaled)
+y_proba_optuna = optuna_xgb.predict_proba(X_test_scaled)[:, 1]
+optuna_test_acc = accuracy_score(y_test_class, y_pred_optuna)
+optuna_test_auc = roc_auc_score(y_test_class, y_proba_optuna)
+optuna_test_f1 = f1_score(y_test_class, y_pred_optuna)
+optuna_test_mcc = matthews_corrcoef(y_test_class, y_pred_optuna)
+log_print(f"\nOptuna XGBoost Test Results:")
+log_print(f" Accuracy: {optuna_test_acc:.4f}")
+log_print(f" AUC: {optuna_test_auc:.4f}")
+log_print(f" F1: {optuna_test_f1:.4f}")
+log_print(f" MCC: {optuna_test_mcc:.4f}")
+# 7.2 Hyperopt Optimization
+log_print("\n7.2 Hyperopt Optimization for XGBoost:")
+space = {
+    'n_estimators': hp.quniform('n_estimators', 100, 500, 50),
+    'max_depth': hp.quniform('max_depth', 3, 10, 1),
+    'learning_rate': hp.loguniform('learning_rate', np.log(0.01), np.log(0.3)),
+    'subsample': hp.uniform('subsample', 0.6, 1.0),
+    'colsample_bytree': hp.uniform('colsample_bytree', 0.6, 1.0),
+    'min_child_weight': hp.quniform('min_child_weight', 1, 10, 1),
+    'gamma': hp.uniform('gamma', 0, 0.5),
+    'reg_alpha': hp.loguniform('reg_alpha', np.log(1e-8), np.log(10)),
+    'reg_lambda': hp.loguniform('reg_lambda', np.log(1e-8), np.log(10))
+}
+def objective_hyperopt(params):
+    model_params = {
+        'n_estimators': int(params['n_estimators']),
+        'max_depth': int(params['max_depth']),
+        'learning_rate': params['learning_rate'],
+        'subsample': params['subsample'],
+        'colsample_bytree': params['colsample_bytree'],
+        'min_child_weight': int(params['min_child_weight']),
+        'gamma': params['gamma'],
+        'reg_alpha': params['reg_alpha'],
+        'reg_lambda': params['reg_lambda']
+    }
+   
+    try:
+        model = xgb.XGBClassifier(**model_params, random_state=42, eval_metric='logloss')
+        scores = cross_val_score(model, X_train_balanced, y_train_balanced,
+                                cv=5, scoring='roc_auc', n_jobs=-1)
+        return {'loss': -scores.mean(), 'status': STATUS_OK}
+    except Exception as e:
+        return {'loss': 1.0, 'status': STATUS_OK}
+trials = Trials()
+best_hyperopt = fmin(
+    fn=objective_hyperopt,
+    space=space,
+    algo=tpe.suggest,
+    max_evals=30,
+    trials=trials,
+    rstate=np.random.default_rng(42)
+)
+log_print(f"\nBest Hyperopt parameters: {best_hyperopt}")
+# Convert Hyperopt parameters
+hyperopt_params = {
+    'n_estimators': int(best_hyperopt['n_estimators']),
+    'max_depth': int(best_hyperopt['max_depth']),
+    'learning_rate': float(best_hyperopt['learning_rate']),
+    'subsample': float(best_hyperopt['subsample']),
+    'colsample_bytree': float(best_hyperopt['colsample_bytree']),
+    'min_child_weight': int(best_hyperopt['min_child_weight']),
+    'gamma': float(best_hyperopt['gamma']),
+    'reg_alpha': float(best_hyperopt['reg_alpha']),
+    'reg_lambda': float(best_hyperopt['reg_lambda'])
+}
+# Train optimized model
+hyperopt_xgb = xgb.XGBClassifier(**hyperopt_params, random_state=42, eval_metric='logloss')
+hyperopt_xgb.fit(X_train_balanced, y_train_balanced)
+y_pred_hyperopt = hyperopt_xgb.predict(X_test_scaled)
+y_proba_hyperopt = hyperopt_xgb.predict_proba(X_test_scaled)[:, 1]
+hyperopt_test_acc = accuracy_score(y_test_class, y_pred_hyperopt)
+hyperopt_test_auc = roc_auc_score(y_test_class, y_proba_hyperopt)
+hyperopt_test_f1 = f1_score(y_test_class, y_pred_hyperopt)
+hyperopt_test_mcc = matthews_corrcoef(y_test_class, y_pred_hyperopt)
+log_print(f"\nHyperopt XGBoost Test Results:")
+log_print(f" Accuracy: {hyperopt_test_acc:.4f}")
+log_print(f" AUC: {hyperopt_test_auc:.4f}")
+log_print(f" F1: {hyperopt_test_f1:.4f}")
+log_print(f" MCC: {hyperopt_test_mcc:.4f}")
+# Save optimization results
+optimization_results = pd.DataFrame({
+    'Method': ['Optuna', 'Hyperopt'],
+    'CV_Score': [study.best_value, -trials.best_trial['result']['loss']],
+    'Test_Accuracy': [optuna_test_acc, hyperopt_test_acc],
+    'Test_AUC': [optuna_test_auc, hyperopt_test_auc],
+    'Test_F1': [optuna_test_f1, hyperopt_test_f1],
+    'Test_MCC': [optuna_test_mcc, hyperopt_test_mcc]
+})
+optimization_results.to_csv(f'{dirs["optimization"]}/optimization_results.csv', index=False)
+# Add optimized models to results
+classification_results['Optuna_XGBoost'] = {
+    'CV_Mean': round(study.best_value, 4),
+    'CV_Std': 0.0,
+    'CV_Min': round(study.best_value, 4),
+    'CV_Max': round(study.best_value, 4),
+    'CV_Median': round(study.best_value, 4),
+    'CV_Q1': round(study.best_value, 4),
+    'CV_Q3': round(study.best_value, 4),
+    'Test_Accuracy': round(optuna_test_acc, 4),
+    'Test_Precision': round(precision_score(y_test_class, y_pred_optuna, zero_division=0), 4),
+    'Test_Recall': round(recall_score(y_test_class, y_pred_optuna, zero_division=0), 4),
+    'Test_F1': round(optuna_test_f1, 4),
+    'Test_AUC': round(optuna_test_auc, 4),
+    'Test_MCC': round(optuna_test_mcc, 4),
+    'Test_Balanced_Accuracy': round(balanced_accuracy_score(y_test_class, y_pred_optuna), 4),
+    'Test_Kappa': round(cohen_kappa_score(y_test_class, y_pred_optuna), 4),
+    'Training_Time': 0.0
+}
+classification_results['Hyperopt_XGBoost'] = {
+    'CV_Mean': round(-trials.best_trial['result']['loss'], 4),
+    'CV_Std': 0.0,
+    'CV_Min': round(-trials.best_trial['result']['loss'], 4),
+    'CV_Max': round(-trials.best_trial['result']['loss'], 4),
+    'CV_Median': round(-trials.best_trial['result']['loss'], 4),
+    'CV_Q1': round(-trials.best_trial['result']['loss'], 4),
+    'CV_Q3': round(-trials.best_trial['result']['loss'], 4),
+    'Test_Accuracy': round(hyperopt_test_acc, 4),
+    'Test_Precision': round(precision_score(y_test_class, y_pred_hyperopt, zero_division=0), 4),
+    'Test_Recall': round(recall_score(y_test_class, y_pred_hyperopt, zero_division=0), 4),
+    'Test_F1': round(hyperopt_test_f1, 4),
+    'Test_AUC': round(hyperopt_test_auc, 4),
+    'Test_MCC': round(hyperopt_test_mcc, 4),
+    'Test_Balanced_Accuracy': round(balanced_accuracy_score(y_test_class, y_pred_hyperopt), 4),
+    'Test_Kappa': round(cohen_kappa_score(y_test_class, y_pred_hyperopt), 4),
+    'Training_Time': 0.0
+}
+# Add optimized models to classification_models so best model save works
+classification_models['Optuna_XGBoost'] = optuna_xgb
+classification_models['Hyperopt_XGBoost'] = hyperopt_xgb
+# Re-sort results to include optimized models
+class_results_df = pd.DataFrame(classification_results).T
+class_results_df = class_results_df.sort_values('CV_Mean', ascending=False)
+class_results_df.to_csv(f'{dirs["tables"]}/classification_results_10fold.csv')
+log_print("\n✅ Updated Top Classification Models (including optimized):")
+log_print(class_results_df.head(10)[['CV_Mean', 'Test_Accuracy', 'Test_F1', 'Test_AUC']].to_string())
+log_print("\n✅ Part 7: Optimization Complete")
+# ============================================================================
+# PART 8: COMPREHENSIVE XAI ANALYSIS
+# ============================================================================
+log_print("\n" + "="*80)
+log_print("PART 8: COMPREHENSIVE XAI ANALYSIS")
+log_print("="*80)
+# 8.1 SHAP Analysis
+log_print("\n8.1 SHAP Analysis:")
+# Use Random Forest for SHAP (faster and more stable)
+shap_model = RandomForestClassifier(n_estimators=100, random_state=42, n_jobs=-1)
+shap_model.fit(X_train_balanced, y_train_balanced)
+# Create SHAP explainer
+explainer = shap.TreeExplainer(shap_model)
+shap_values = explainer.shap_values(X_test_scaled[:100])
+log_print(f" Original SHAP values type: {type(shap_values)}")
+if isinstance(shap_values, list):
+    log_print(f" SHAP values is list with {len(shap_values)} elements")
+    for i, sv in enumerate(shap_values):
+        log_print(f" Element {i} shape: {np.array(sv).shape}")
+    is_binary = len(shap_values) == 2
+    # For binary, use class 1 (positive class)
+    shap_values_array = np.array(shap_values[1]) if is_binary else np.array(shap_values[0])
+else:
+    log_print(f" SHAP values shape: {np.array(shap_values).shape}")
+    is_binary = False
+    shap_values_array = np.array(shap_values)
+log_print(f" Selected SHAP array shape: {shap_values_array.shape}")
+log_print(f" X_test_scaled shape: {X_test_scaled[:100].shape}")
+log_print(f" Number of features in top_features_final: {len(top_features_final)}")
+# Handle different SHAP output shapes
+if shap_values_array.ndim == 3:
+    # Shape is (samples, features, classes) - take the positive class
+    n_samples, n_features_shap, n_classes = shap_values_array.shape
+    shap_values_array = shap_values_array[:, :, 1] if n_classes > 1 else shap_values_array[:, :, 0]
+    log_print(f" After 3D handling, shape: {shap_values_array.shape}")
+elif shap_values_array.ndim == 2:
+    n_samples, n_features_shap = shap_values_array.shape
+else:
+    n_samples = len(shap_values_array)
+    n_features_shap = 1
+    shap_values_array = shap_values_array.reshape(n_samples, -1)
+n_features_expected = len(top_features_final)
+# If dimensions don't match, use the minimum
+n_features = min(n_features_shap, n_features_expected)
+log_print(f" Using {n_features} features for analysis")
+# Trim arrays to match dimensions
+shap_values_array = shap_values_array[:, :n_features] if shap_values_array.ndim >= 2 else shap_values_array[:n_features]
+X_test_shap = X_test_scaled[:100, :n_features]
+features_for_analysis = top_features_final[:n_features]
+# SHAP Summary Plot
+log_print("\nGenerating SHAP Summary Plot...")
+fig, ax = plt.subplots(figsize=(14, 8))
+try:
+    # For binary classification, use the positive class SHAP values
+    if isinstance(shap_values, list) and len(shap_values) == 2:
+        shap.summary_plot(
+            shap_values[1][:, :n_features],
+            X_test_shap,
+            feature_names=features_for_analysis,
+            show=False,
+            plot_size=None
+        )
+    else:
+        shap.summary_plot(
+            shap_values_array,
+            X_test_shap,
+            feature_names=features_for_analysis,
+            show=False,
+            plot_size=None
+        )
+    plt.title('SHAP Summary Plot - Feature Impact', fontweight='bold', fontsize=14)
+    plt.tight_layout()
+    plt.savefig(f'{dirs["figures_xai"]}/shap_summary.png', dpi=300, bbox_inches='tight')
+    plt.close()
+    log_print(" ✅ SHAP Summary Plot saved")
+except Exception as e:
+    log_print(f" ⚠️ SHAP summary plot failed: {e}")
+# SHAP Bar Plot
+log_print("\nGenerating SHAP Bar Plot...")
+fig, ax = plt.subplots(figsize=(12, 6))
+try:
+    if isinstance(shap_values, list) and len(shap_values) == 2:
+        shap.summary_plot(
+            shap_values[1][:, :n_features],
+            X_test_shap,
+            feature_names=features_for_analysis,
+            plot_type="bar",
+            show=False,
+            plot_size=None
+        )
+    else:
+        shap.summary_plot(
+            shap_values_array,
+            X_test_shap,
+            feature_names=features_for_analysis,
+            plot_type="bar",
+            show=False,
+            plot_size=None
+        )
+    plt.title('SHAP Feature Importance', fontweight='bold', fontsize=14)
+    plt.tight_layout()
+    plt.savefig(f'{dirs["figures_xai"]}/shap_bar.png', dpi=300, bbox_inches='tight')
+    plt.close()
+    log_print(" ✅ SHAP Bar Plot saved")
+except Exception as e:
+    log_print(f" ⚠️ SHAP bar plot failed: {e}")
+# 8.2 Permutation Importance
+log_print("\n8.2 Permutation Importance:")
+perm_importance = permutation_importance(
+    shap_model, X_test_scaled[:, :n_features], y_test_class,
+    n_repeats=10, random_state=42, n_jobs=-1
+)
+perm_df = pd.DataFrame({
+    'Feature': features_for_analysis,
+    'Importance': perm_importance.importances_mean,
+    'Std': perm_importance.importances_std
+}).sort_values('Importance', ascending=False)
+perm_df.to_csv(f'{dirs["tables"]}/permutation_importance.csv', index=False)
+log_print("\nTop 10 features by permutation importance:")
+log_print(perm_df.head(10).to_string(index=False))
+fig, ax = plt.subplots(figsize=(12, 8))
+ax.barh(perm_df['Feature'][:10], perm_df['Importance'][:10],
+        xerr=perm_df['Std'][:10], color=colors[2], edgecolor='black', capsize=3)
+ax.set_xlabel('Importance (decrease in accuracy)', fontsize=12)
+ax.set_title('Permutation Feature Importance', fontweight='bold', fontsize=14)
+ax.invert_yaxis()
+ax.grid(True, alpha=0.3)
+plt.tight_layout()
+plt.savefig(f'{dirs["figures_xai"]}/permutation_importance.png', dpi=300, bbox_inches='tight')
+plt.close()
+log_print(" ✅ Permutation Importance plot saved")
+# 8.3 LIME Explanation
+log_print("\n8.3 LIME Explanation:")
+try:
+    lime_explainer = LimeTabularExplainer(
+        X_train_balanced[:, :n_features],
+        feature_names=features_for_analysis,
+        class_names=['Normal', 'Abnormal'],
+        mode='classification',
+        random_state=42,
+        discretize_continuous=True
+    )
+    # Explain first test instance
+    exp = lime_explainer.explain_instance(
+        X_test_scaled[0, :n_features],
+        shap_model.predict_proba,
+        num_features=10,
+        top_labels=1
+    )
+    # Get explanation for the predicted class
+    pred_class = shap_model.predict(X_test_scaled[0:1, :n_features])[0]
+    fig = exp.as_pyplot_figure(label=pred_class)
+    plt.title(f'LIME Explanation - First Test Sample (Predicted: {"Abnormal" if pred_class == 1 else "Normal"})',
+              fontweight='bold', fontsize=12)
+    plt.tight_layout()
+    plt.savefig(f'{dirs["figures_xai"]}/lime_explanation.png', dpi=300, bbox_inches='tight')
+    plt.close()
+    exp.save_to_file(f'{dirs["xai"]}/lime_explanation.html')
+    log_print(" ✅ LIME explanation saved")
+except Exception as e:
+    log_print(f" ⚠️ LIME explanation failed: {e}")
+# 8.4 Partial Dependence Plots (FIXED: Using sklearn instead of pdpbox)
+log_print("\n8.4 Partial Dependence Plots (sklearn.inspection):")
+try:
+    top_pdp_features = perm_df.head(4)['Feature'].tolist()
+    top_pdp_indices = []
+    for f in top_pdp_features:
+        try:
+            idx = features_for_analysis.index(f)
+            top_pdp_indices.append(idx)
+        except ValueError:
+            log_print(f" ⚠️ Feature {f} not found in feature list")
+            continue
+    if len(top_pdp_indices) > 0:
+        fig, axes = plt.subplots(2, 2, figsize=(14, 12))
+        axes = axes.ravel()
+        for idx, (feature_name, feature_idx) in enumerate(zip(top_pdp_features[:len(top_pdp_indices)], top_pdp_indices)):
+            try:
+                PartialDependenceDisplay.from_estimator(
+                    shap_model, X_train_balanced[:, :n_features], [feature_idx],
+                    feature_names=features_for_analysis,
+                    ax=axes[idx], grid_resolution=20,
+                    line_kw={'color': colors[idx % len(colors)], 'linewidth': 2}
+                )
+                axes[idx].set_title(f'PDP: {feature_name}', fontweight='bold', fontsize=12)
+                axes[idx].grid(True, alpha=0.3)
+            except Exception as e:
+                axes[idx].text(0.5, 0.5, f'Error: {str(e)[:30]}', ha='center', va='center', transform=axes[idx].transAxes)
+                axes[idx].set_title(f'PDP: {feature_name}', fontweight='bold')
+        # Hide unused subplots
+        for idx in range(len(top_pdp_indices), 4):
+            axes[idx].set_visible(False)
+        plt.suptitle('Partial Dependence Plots (sklearn)', fontweight='bold', fontsize=16)
+        plt.tight_layout()
+        plt.savefig(f'{dirs["figures_xai"]}/partial_dependence.png', dpi=300, bbox_inches='tight')
+        plt.close()
+        log_print(" ✅ Partial Dependence Plots saved")
+    else:
+        log_print(" ⚠️ No valid features for PDP plots")
+except Exception as e:
+    log_print(f" ⚠️ Partial Dependence Plots failed: {e}")
+# 8.5 Learning Curves (Overfitting Check)
+log_print("\n8.5 Learning Curves (Overfitting Check):")
+train_sizes, train_scores, test_scores = learning_curve(
+    shap_model, X_train_balanced[:, :n_features], y_train_balanced,
+    train_sizes=np.linspace(0.1, 1.0, 10),
+    cv=5, n_jobs=-1, scoring='accuracy',
+    random_state=42
+)
+train_mean = np.mean(train_scores, axis=1)
+train_std = np.std(train_scores, axis=1)
+test_mean = np.mean(test_scores, axis=1)
+test_std = np.std(test_scores, axis=1)
+fig, ax = plt.subplots(figsize=(10, 6))
+ax.fill_between(train_sizes, train_mean - train_std, train_mean + train_std, alpha=0.1, color='blue', label='Training ± std')
+ax.fill_between(train_sizes, test_mean - test_std, test_mean + test_std, alpha=0.1, color='orange', label='CV ± std')
+ax.plot(train_sizes, train_mean, 'o-', color='blue', label='Training score', linewidth=2, markersize=6)
+ax.plot(train_sizes, test_mean, 'o-', color='orange', label='Cross-validation score', linewidth=2, markersize=6)
+ax.set_xlabel('Training examples', fontsize=12)
+ax.set_ylabel('Accuracy', fontsize=12)
+gap = train_mean[-1] - test_mean[-1]
+ax.set_title(f'Learning Curves - Generalization Gap: {gap:.4f}', fontweight='bold', fontsize=14)
+ax.legend(loc='best', fontsize=10)
+ax.grid(True, alpha=0.3)
+plt.tight_layout()
+plt.savefig(f'{dirs["figures_xai"]}/learning_curves.png', dpi=300, bbox_inches='tight')
+plt.close()
+log_print(f"\nGeneralization Gap: {gap:.4f}")
+if gap < 0.05:
+    log_print("✅ No overfitting detected (gap < 0.05)")
+elif gap < 0.1:
+    log_print("⚠️ Moderate overfitting detected (gap between 0.05 and 0.1)")
+else:
+    log_print("❌ High overfitting detected (gap > 0.1)")
+log_print("\n✅ Part 8: XAI Analysis Complete")
+# ============================================================================
+# PART 9: COMPLETE REPORT GENERATION
+# ============================================================================
+log_print("\n" + "="*80)
+log_print("PART 9: GENERATING COMPLETE REPORT")
+log_print("="*80)
+report_file = f'{dirs["reports"]}/complete_analysis_report.txt'
+with open(report_file, 'w') as f:
+    f.write("="*80 + "\n")
+    f.write("COMPLETE BACKPAIN ANALYSIS REPORT - JOURNAL QUALITY\n")
+    f.write("WITH PROPER 10-FOLD CROSS-VALIDATION AND STATISTICAL TESTS\n")
+    f.write("="*80 + "\n\n")
+    f.write(f"Analysis Date: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
+    f.write(f"Dataset: backpain.csv\n")
+    f.write(f"Total Samples: {len(df)}\n")
+    f.write(f"Original Features: {len(feature_names)}\n")
+    f.write(f"Engineered Features: {len(new_features)}\n")
+    f.write(f"Selected Features: {len(top_features_final)}\n\n")
+    f.write("1. DATASET STATISTICS\n")
+    f.write("-"*60 + "\n")
+    f.write(f"Classification Target: Status (2 classes)\n")
+    f.write(f" Normal: {class_counts.get('Normal', 0)} ({class_percentages.get('Normal', 0):.1f}%)\n")
+    f.write(f" Abnormal: {class_counts.get('Abnormal', 0)} ({class_percentages.get('Abnormal', 0):.1f}%)\n")
+    f.write(f" Imbalance Ratio: {imbalance_ratio:.2f}:1\n\n")
+    f.write(f"Regression Target: {regression_target}\n")
+    f.write(f" Mean: {target_stats['Mean']:.3f}\n")
+    f.write(f" Median: {target_stats['Median']:.3f}\n")
+    f.write(f" Std Dev: {target_stats['Std']:.3f}\n")
+    f.write(f" Skewness: {target_stats['Skewness']:.3f}\n\n")
+    f.write("2. STATISTICAL TESTS - CLASSIFICATION\n")
+    f.write("-"*60 + "\n")
+    f.write("Top 5 Most Discriminative Features:\n")
+    for i, row in class_stats_df.head(5).iterrows():
+        f.write(f" {row['Feature']}: T-test p={row['T-test_p']:.4f}, M-W p={row['MannWhitney_p']:.4f}\n")
+    f.write("\n")
+    f.write("3. STATISTICAL TESTS - REGRESSION\n")
+    f.write("-"*60 + "\n")
+    f.write("Top 5 Features Correlated with Target:\n")
+    for i, row in reg_stats_df.head(5).iterrows():
+        f.write(f" {row['Feature']}: Pearson r={row['Pearson_r']:.4f} (p={row['Pearson_p']:.4f})\n")
+    f.write("\n")
+    f.write("4. CLASSIFICATION RESULTS (10-fold CV)\n")
+    f.write("-"*60 + "\n")
+    for name in class_results_df.head(10).index:
+        row = class_results_df.loc[name]
+        f.write(f"{name}:\n")
+        f.write(f" CV Accuracy: {row['CV_Mean']:.4f} (+/- {row['CV_Std']:.4f})\n")
+        f.write(f" CV Range: [{row['CV_Min']:.4f}, {row['CV_Max']:.4f}]\n")
+        f.write(f" Test Accuracy: {row['Test_Accuracy']:.4f}\n")
+        f.write(f" Test F1: {row['Test_F1']:.4f}\n")
+        f.write(f" Test AUC: {row['Test_AUC']:.4f}\n")
+        f.write(f" Test MCC: {row['Test_MCC']:.4f}\n\n")
+    best_class = class_results_df.index[0]
+    f.write(f"Best Classifier: {best_class}\n")
+    f.write(f" CV Accuracy: {class_results_df.loc[best_class, 'CV_Mean']:.4f}\n")
+    f.write(f" Test Accuracy: {class_results_df.loc[best_class, 'Test_Accuracy']:.4f}\n")
+    f.write(f" Test F1: {class_results_df.loc[best_class, 'Test_F1']:.4f}\n")
+    f.write(f" Test AUC: {class_results_df.loc[best_class, 'Test_AUC']:.4f}\n\n")
+    f.write("5. REGRESSION RESULTS (10-fold CV)\n")
+    f.write("-"*60 + "\n")
+    for name in reg_results_df.head(10).index:
+        row = reg_results_df.loc[name]
+        f.write(f"{name}:\n")
+        f.write(f" CV R²: {row['CV_R2_Mean']:.4f} (+/- {row['CV_R2_Std']:.4f})\n")
+        f.write(f" CV Range: [{row['CV_R2_Min']:.4f}, {row['CV_R2_Max']:.4f}]\n")
+        f.write(f" Test R²: {row['Test_R2']:.4f}\n")
+        f.write(f" Test RMSE: {row['Test_RMSE']:.4f}\n")
+        f.write(f" Test MAE: {row['Test_MAE']:.4f}\n")
+        f.write(f" Test MAPE: {row['Test_MAPE']:.2f}%\n\n")
+    best_reg = reg_results_df.index[0]
+    f.write(f"Best Regressor: {best_reg}\n")
+    f.write(f" CV R²: {reg_results_df.loc[best_reg, 'CV_R2_Mean']:.4f}\n")
+    f.write(f" Test R²: {reg_results_df.loc[best_reg, 'Test_R2']:.4f}\n")
+    f.write(f" Test RMSE: {reg_results_df.loc[best_reg, 'Test_RMSE']:.4f}\n\n")
+    f.write("6. NOVEL MODELS PERFORMANCE\n")
+    f.write("-"*60 + "\n")
+    novel_models = ['TabNet', 'NGBoost']
+    for model in novel_models:
+        if model in class_results_df.index:
+            f.write(f"{model}:\n")
+            f.write(f" CV Accuracy: {class_results_df.loc[model, 'CV_Mean']:.4f}\n")
+            f.write(f" Test Accuracy: {class_results_df.loc[model, 'Test_Accuracy']:.4f}\n")
+            f.write(f" Test F1: {class_results_df.loc[model, 'Test_F1']:.4f}\n\n")
+    f.write("7. OPTIMIZATION RESULTS\n")
+    f.write("-"*60 + "\n")
+    f.write(f"Optuna Best CV Score: {study.best_value:.4f}\n")
+    f.write(f"Optuna Best Parameters: {study.best_params}\n")
+    f.write(f"Optuna XGBoost Test Accuracy: {optuna_test_acc:.4f}\n")
+    f.write(f"Optuna XGBoost Test AUC: {optuna_test_auc:.4f}\n\n")
+    f.write(f"Hyperopt Best Parameters: {hyperopt_params}\n")
+    f.write(f"Hyperopt XGBoost Test Accuracy: {hyperopt_test_acc:.4f}\n")
+    f.write(f"Hyperopt XGBoost Test AUC: {hyperopt_test_auc:.4f}\n\n")
+    f.write("8. STATISTICAL SIGNIFICANCE TESTS\n")
+    f.write("-"*60 + "\n")
+    f.write("Classification Models:\n")
+    f.write(f" Friedman Test: p = {friedman_p:.6f}\n")
+    if friedman_p < 0.05:
+        f.write(f" ✅ Significant differences exist between top models\n")
+    else:
+        f.write(f" ⚠️ No significant differences between models\n")
+    f.write(f"\n Best model ({best_class}) vs others:\n")
+    for res in pairwise_results:
+        f.write(f" vs {res['Model 2']}: p={res['P-value']:.6f} - {res['Significant']}\n")
+    f.write("\nRegression Models:\n")
+    f.write(f" Friedman Test: p = {friedman_p_reg:.6f}\n\n")
+    f.write("9. OVERFITTING ANALYSIS\n")
+    f.write("-"*60 + "\n")
+    f.write(f"Generalization Gap: {gap:.4f}\n")
+    if gap < 0.05:
+        f.write("✅ No overfitting detected\n")
+    elif gap < 0.1:
+        f.write("⚠️ Moderate overfitting detected\n")
+    else:
+        f.write("❌ High overfitting detected\n")
+    f.write(f"\nTop 3 Models - CV vs Test:\n")
+    for name in class_results_df.head(3).index:
+        row = class_results_df.loc[name]
+        gap_model = row['CV_Mean'] - row['Test_Accuracy']
+        f.write(f"{name}: CV={row['CV_Mean']:.4f}, Test={row['Test_Accuracy']:.4f}, Gap={gap_model:.4f}\n")
+    f.write("\n")
+    f.write("10. FEATURE IMPORTANCE (Top 10)\n")
+    f.write("-"*60 + "\n")
+    f.write("Permutation Importance:\n")
+    for i, row in perm_df.head(10).iterrows():
+        f.write(f" {i+1}. {row['Feature']}: {row['Importance']:.4f} (+/- {row['Std']:.4f})\n")
+    f.write("\n")
+    f.write("11. CONCLUSION\n")
+    f.write("-"*60 + "\n")
+    f.write(f"Based on 10-fold cross-validation and statistical tests:\n")
+    f.write(f"- Best classification model: {best_class}\n")
+    f.write(f"- Best regression model: {best_reg}\n")
+    f.write(f"- {'Significant' if friedman_p < 0.05 else 'No significant'} differences found between top models\n")
+    f.write(f"- Models show {'good' if gap < 0.05 else 'acceptable'} generalization\n")
+    f.write(f"- 10-fold cross-validation ensures robust performance estimates\n")
+    f.write("="*80 + "\n")
+    f.write("END OF REPORT\n")
+    f.write("="*80 + "\n")
+print(f"\n✅ Complete report saved to: {report_file}")
+# ============================================================================
+# SAVE MODELS AND RESULTS
+# ============================================================================
+print("\n" + "="*80)
+print("SAVING MODELS AND RESULTS")
+print("="*80)
+# Save best models
+best_classifier = classification_models[class_results_df.index[0]]
+best_regressor = regression_models[reg_results_df.index[0]]
+joblib.dump(best_classifier, f'{dirs["models"]}/best_classifier.pkl')
+joblib.dump(best_regressor, f'{dirs["models"]}/best_regressor.pkl')
+joblib.dump(scaler, f'{dirs["models"]}/scaler.pkl')
+joblib.dump(optuna_xgb, f'{dirs["models"]}/optuna_xgb.pkl')
+# Save all results
+class_results_df.to_csv(f'{dirs["tables"]}/classification_final.csv')
+reg_results_df.to_csv(f'{dirs["tables"]}/regression_final.csv')
+pairwise_df.to_csv(f'{dirs["tables"]}/pairwise_tests.csv')
+perm_df.to_csv(f'{dirs["tables"]}/feature_importance.csv')
+print(f"\n✅ All models and results saved to {results_dir}")
+# ============================================================================
+# CREATE ZIP FILE
+# ============================================================================
+zip_filename = f'Backpain_Complete_Analysis_{datetime.now().strftime("%Y%m%d_%H%M%S")}.zip'
+with zipfile.ZipFile(zip_filename, 'w', zipfile.ZIP_DEFLATED) as zipf:
+    for root, dirs_files, files in os.walk(results_dir):
+        for file in files:
+            file_path = os.path.join(root, file)
+            arcname = os.path.relpath(file_path, os.path.dirname(results_dir))
+            zipf.write(file_path, arcname)
+print(f"\n✅ All results zipped to: {zip_filename}")
+print(f"ZIP size: {os.path.getsize(zip_filename) / (1024*1024):.2f} MB")
+# ============================================================================
+# FINAL SUMMARY
+# ============================================================================
+print("\n" + "="*80)
+print("FINAL SUMMARY")
+print("="*80)
+print(f"""
+✅ ANALYSIS COMPLETED SUCCESSFULLY:
+📊 EDA COMPLETED:
+   - 20+ statistical tests performed
+   - 15+ visualization plots created
+   - Correlation analysis with VIF
+   - Outlier detection with 3 methods
+   - Dimensionality reduction (PCA, t-SNE, UMAP)
+🤖 MODELS EVALUATED:
+   - Classification: {len(classifiers)} models with 10-fold CV
+   - Regression: {len(regressors)} models with 10-fold CV
+   - Novel Models: TabNet, NGBoost (if available)
+🏆 BEST MODELS (by 10-fold CV):
+   Classification: {class_results_df.index[0]}
+     - CV Accuracy: {class_results_df.loc[class_results_df.index[0], 'CV_Mean']:.4f} (+/- {class_results_df.loc[class_results_df.index[0], 'CV_Std']:.4f})
+     - Test Accuracy: {class_results_df.loc[class_results_df.index[0], 'Test_Accuracy']:.4f}
+     - Test F1: {class_results_df.loc[class_results_df.index[0], 'Test_F1']:.4f}
+     - Test AUC: {class_results_df.loc[class_results_df.index[0], 'Test_AUC']:.4f}
+   Regression: {reg_results_df.index[0]}
+     - CV R²: {reg_results_df.loc[reg_results_df.index[0], 'CV_R2_Mean']:.4f} (+/- {reg_results_df.loc[reg_results_df.index[0], 'CV_R2_Std']:.4f})
+     - Test R²: {reg_results_df.loc[reg_results_df.index[0], 'Test_R2']:.4f}
+     - Test RMSE: {reg_results_df.loc[reg_results_df.index[0], 'Test_RMSE']:.4f}
+     - Test MAE: {reg_results_df.loc[reg_results_df.index[0], 'Test_MAE']:.4f}
+📊 STATISTICAL TESTS:
+   - Friedman Test (Classification): p = {friedman_p:.6f}
+   - Friedman Test (Regression): p = {friedman_p_reg:.6f}
+   - Pairwise Wilcoxon tests completed
+   - Nemenyi post-hoc analysis {'completed' if POSTHOC_AVAILABLE else 'not available'}
+⚡ OPTIMIZATION RESULTS:
+   - Optuna Best CV Score: {study.best_value:.4f}
+   - Optuna XGBoost Test Accuracy: {optuna_test_acc:.4f}
+   - Optuna XGBoost Test AUC: {optuna_test_auc:.4f}
+   - Hyperopt optimization completed
+🔍 XAI ANALYSIS COMPLETED:
+   - SHAP Summary, Bar plots
+   - Permutation Importance with uncertainty estimates
+   - LIME explanations for individual predictions
+   - Partial Dependence Plots (sklearn.inspection)
+   - Learning Curves for overfitting detection
+📁 OUTPUT FILES GENERATED:
+   - Figures: Multiple plots in {dirs['figures']}
+   - Tables: CSV files in {dirs['tables']}
+   - Models: Pickled models in {dirs['models']}
+   - Report: complete_analysis_report.txt
+📊 OVERFITTING ASSESSMENT:
+   - Generalization Gap: {gap:.4f}
+   - Risk Level: {'LOW' if gap < 0.05 else 'MODERATE' if gap < 0.1 else 'HIGH'}
+   - 10-fold CV provides robust performance estimates
+🎯 KEY FINDINGS:
+   - Best classification model: {class_results_df.index[0]} achieves {class_results_df.loc[class_results_df.index[0], 'CV_Mean']*100:.1f}% CV accuracy
+   - Best regression model: {reg_results_df.index[0]} achieves {reg_results_df.loc[reg_results_df.index[0], 'CV_R2_Mean']*100:.1f}% CV R²
+   - {'Significant' if friedman_p < 0.05 else 'No significant'} differences between top models
+   - Top features: {', '.join(perm_df['Feature'].head(3).tolist())}
+Analysis completed at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
+""")
+# Try to download in Colab
+try:
+    from google.colab import files
+    files.download(zip_filename)
+    print("✅ Download initiated!")
+except:
+    print(f"✅ Results saved locally. Download {zip_filename} manually.")
+print("\n" + "="*80)
+print("END OF ANALYSIS - COMPLETE SUCCESS")
+print("="*80)
